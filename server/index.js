@@ -941,9 +941,9 @@ wss.on('connection', (ws) => {
         pantsColor: '#334155', hatColor: '', eyeColor: '#0f172a', blush: true, pixelDataUrl: null
       };
 
-      const bag = worldMode === 'job'
+      const bag = (worldMode === 'job' || worldMode === 'center')
         ? Array(BAG_SIZE).fill(null)
-        : (worldMode === 'center' ? createCenterFurnitureBag() : createStarterBag());
+        : createStarterBag();
       if (isAdminLogin && worldMode === 'sandbox') {
         bag[0] = { block: 'protect_beacon', count: 16 };
         bag[1] = { block: 'stealth_beacon', count: 16 };
