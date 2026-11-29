@@ -10,7 +10,7 @@ import { SoundEngine } from './sound.js';
 import { AnimalRenderer } from './animals.js';
 import { WorldExtras } from './worldExtras.js?v=20261129a';
 import { TouchControls } from './touchControls.js?v=20261128b';
-import { GameUI } from './ui.js?v=20261128j';
+import { GameUI } from './ui.js?v=20261130a';
 import { getBiomeAt, getBiomeLabel } from '../shared/terrainGen.js';
 
 // Global contextmenu suppression (fixes right-click browser menu when opening chests/furnaces!)

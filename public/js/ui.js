@@ -1601,6 +1601,49 @@ export class GameUI {
       warpRow.appendChild(btn);
     }
 
+    // Populate world-specific Quick Warp buttons (only rebuild when worldMode changes so clicks never drop!)
+    const quickRow = document.getElementById('map-quick-warps');
+    if (quickRow && this._lastWarpWorldMode !== this.worldMode) {
+      this._lastWarpWorldMode = this.worldMode;
+      quickRow.innerHTML = '';
+      let warps;
+      if (this.worldMode === 'center') {
+        // Happiness Plus Center: 1F..7F right in front of each floor's elevator!
+        warps = [
+          { label: '🛗 1층', x: -14.0, y: 5.1,  z: -4.5, accent: true },
+          { label: '🛗 2층', x: -14.0, y: 11.1, z: -4.5, accent: true },
+          { label: '🛗 3층', x: -14.0, y: 17.1, z: -4.5, accent: true },
+          { label: '🛗 4층', x: -14.0, y: 23.1, z: -4.5, accent: true },
+          { label: '🛗 5층', x: -14.0, y: 29.1, z: -4.5, accent: true },
+          { label: '🛗 6층', x: -14.0, y: 35.1, z: -4.5, accent: true },
+          { label: '🌿 7층 옥상', x: -14.0, y: 41.1, z: -4.5, accent: true }
+        ];
+      } else if (this.worldMode === 'job') {
+        warps = [
+          { label: '☕ 카페 입구', x: 0.5, y: 5.2, z: 12.5, accent: true }
+        ];
+      } else {
+        warps = [
+          { label: '🏛️ 광장',     x: 0.5,   y: 37.2, z: 0.5,  accent: true },
+          { label: '🏢 셀레스빌', x: 57.5,  y: 37.2, z: 23.5, accent: true },
+          { label: '⛏️ 광산',     x: -21.5, y: 8.2,  z: -8.5, accent: true },
+          { label: '🌾 농장',     x: 8.5,   y: 37.2, z: -2.5, accent: true },
+          { label: '🌲 숲',       x: 140,   y: 44,   z: 120,  accent: false },
+          { label: '❄️ 설원',     x: -160,  y: 52,   z: -140, accent: false }
+        ];
+      }
+      for (const w of warps) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn-sm' + (w.accent ? ' accent' : '');
+        btn.textContent = w.label;
+        btn.addEventListener('click', () => {
+          this.cb.onWarp(w.x, w.y, w.z, w.label);
+        });
+        quickRow.appendChild(btn);
+      }
+    }
+
     // Populate clickable Friend Warp list inside Map Popup!
     const friendRow = document.getElementById('map-friend-warps');
     if (friendRow) {
