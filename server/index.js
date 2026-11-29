@@ -111,7 +111,7 @@ const SANDBOX_CENTER_PYLON = getSandboxCenterPylon(store);
 
 // Auto-stamp Happiness Plus Center clone (-75, 34, 94) and 5F Semi-Basement Villa (-78, 36, -45) into Sandbox once
 // Bump version marker when layout changes so live server re-stamps automatically on restart!
-const SANDBOX_BUILD_VERSION = 'v5-celesville-apt';
+const SANDBOX_BUILD_VERSION = 'v6-celesville-mirror-elev';
 if (store.config.sandboxBuildVersion !== SANDBOX_BUILD_VERSION) {
   if (!store.config.sandboxBuildVersion) {
     const resC = stampCenterIntoSandbox(store, SANDBOX_CENTER_ORIGIN);
@@ -308,6 +308,103 @@ function callCenterElevator(targetFloor, callerNick, callerWs) {
     centerElevator.doorsOpenFloor = targetFloor;
     setCenterElevatorDoors(targetFloor, true);
     broadcast({ type: 'elevator_state', elevator: getCenterElevatorPayload(), chime: true }, null, 'center');
+  }, durationMs);
+}
+
+// Real-time moving elevator state machine for Sandbox Woojin Celesville (1F <-> 3F ONLY!)
+const CELESVILLE_ELEV_CONFIG = {
+  minX: SANDBOX_CELESVILLE_ORIGIN.x + 16, // 64
+  maxX: SANDBOX_CELESVILLE_ORIGIN.x + 20, // 68
+  minZ: SANDBOX_CELESVILLE_ORIGIN.z + 15, // 43
+  maxZ: SANDBOX_CELESVILLE_ORIGIN.z + 19, // 47
+  doorX: SANDBOX_CELESVILLE_ORIGIN.x + 15, // 63
+  doorZs: [SANDBOX_CELESVILLE_ORIGIN.z + 16, SANDBOX_CELESVILLE_ORIGIN.z + 17], // 44, 45
+  buttonX: SANDBOX_CELESVILLE_ORIGIN.x + 14, // 62
+  buttonZ: SANDBOX_CELESVILLE_ORIGIN.z + 17, // 45
+  floors: [
+    { floor: 1, y: SANDBOX_CELESVILLE_ORIGIN.y },      // 1F: y = 36
+    { floor: 3, y: SANDBOX_CELESVILLE_ORIGIN.y + 10 }  // 3F: y = 46
+  ]
+};
+const celesvilleElevator = {
+  floor: 1,
+  targetFloor: 1,
+  startY: CELESVILLE_ELEV_CONFIG.floors[0].y,
+  targetY: CELESVILLE_ELEV_CONFIG.floors[0].y,
+  startTime: 0,
+  durationMs: 0,
+  moving: false,
+  doorsOpenFloor: 1,
+  timer: null
+};
+function getCelesvilleElevatorPayload() {
+  return {
+    config: CELESVILLE_ELEV_CONFIG,
+    floor: celesvilleElevator.floor,
+    targetFloor: celesvilleElevator.targetFloor,
+    startY: celesvilleElevator.startY,
+    targetY: celesvilleElevator.targetY,
+    elapsedMs: celesvilleElevator.moving ? Math.max(0, Date.now() - celesvilleElevator.startTime) : 0,
+    durationMs: celesvilleElevator.durationMs,
+    moving: celesvilleElevator.moving,
+    doorsOpenFloor: celesvilleElevator.doorsOpenFloor
+  };
+}
+function setCelesvilleElevatorDoors(floorNum, open) {
+  const fDef = CELESVILLE_ELEV_CONFIG.floors.find(f => f.floor === floorNum);
+  if (!fDef) return;
+  const blockId = open ? 'door_iron_open' : 'door_iron_closed';
+  const changes = [];
+  for (const dz of CELESVILLE_ELEV_CONFIG.doorZs) {
+    for (const dy of [1, 2]) {
+      const x = CELESVILLE_ELEV_CONFIG.doorX;
+      const y = fDef.y + dy;
+      store.setBlock(x, y, dz, blockId, 'Elevator');
+      store.setFacing(x, y, dz, 3);
+      changes.push({ x, y, z: dz, block: blockId, facing: 3 });
+    }
+  }
+  broadcast({ type: 'blocks_batch', changes, by: 'Elevator' }, null, 'sandbox');
+}
+function callCelesvilleElevator(targetFloor, callerNick, callerWs) {
+  const fDef = CELESVILLE_ELEV_CONFIG.floors.find(f => f.floor === targetFloor);
+  if (!fDef) {
+    if (callerWs) send(callerWs, { type: 'toast', level: 'info', text: '🛗 셀레스빌 엘리베이터는 1층과 3층만 운행합니다!' });
+    return;
+  }
+  if (celesvilleElevator.moving) {
+    if (callerWs) send(callerWs, { type: 'toast', level: 'info', text: `🛗 엘리베이터가 ${celesvilleElevator.targetFloor}F로 이동 중입니다.` });
+    return;
+  }
+  if (celesvilleElevator.floor === targetFloor) {
+    setCelesvilleElevatorDoors(targetFloor, true);
+    celesvilleElevator.doorsOpenFloor = targetFloor;
+    broadcast({ type: 'elevator_state', elevator: getCelesvilleElevatorPayload(), chime: true }, null, 'sandbox');
+    return;
+  }
+  if (celesvilleElevator.doorsOpenFloor) {
+    setCelesvilleElevatorDoors(celesvilleElevator.doorsOpenFloor, false);
+    celesvilleElevator.doorsOpenFloor = 0;
+  }
+  const fromDef = CELESVILLE_ELEV_CONFIG.floors.find(f => f.floor === celesvilleElevator.floor) || CELESVILLE_ELEV_CONFIG.floors[0];
+  const durationMs = 2200;
+  celesvilleElevator.targetFloor = targetFloor;
+  celesvilleElevator.startY = fromDef.y;
+  celesvilleElevator.targetY = fDef.y;
+  celesvilleElevator.startTime = Date.now();
+  celesvilleElevator.durationMs = durationMs;
+  celesvilleElevator.moving = true;
+  broadcast({ type: 'elevator_state', elevator: getCelesvilleElevatorPayload(), chime: false }, null, 'sandbox');
+  if (celesvilleElevator.timer) clearTimeout(celesvilleElevator.timer);
+  celesvilleElevator.timer = setTimeout(() => {
+    celesvilleElevator.timer = null;
+    celesvilleElevator.floor = targetFloor;
+    celesvilleElevator.startY = fDef.y;
+    celesvilleElevator.targetY = fDef.y;
+    celesvilleElevator.moving = false;
+    celesvilleElevator.doorsOpenFloor = targetFloor;
+    setCelesvilleElevatorDoors(targetFloor, true);
+    broadcast({ type: 'elevator_state', elevator: getCelesvilleElevatorPayload(), chime: true }, null, 'sandbox');
   }, durationMs);
 }
 
@@ -913,7 +1010,7 @@ wss.on('connection', (ws) => {
         portals: isStaticZone ? {} : store.portals,
         beacons: isStaticZone ? {} : store.beacons,
         facings: worldMode === 'job' ? {} : (worldMode === 'center' ? centerWorld.facings : store.facings),
-        elevator: worldMode === 'center' ? getCenterElevatorPayload() : null,
+        elevator: worldMode === 'center' ? getCenterElevatorPayload() : (worldMode === 'sandbox' ? getCelesvilleElevatorPayload() : null),
         centerPylon: worldMode === 'center' ? store.centerPylon : (worldMode === 'sandbox' ? SANDBOX_CENTER_PYLON : null),
         centerNpcs: getNpcsForWorld(worldMode),
         trains: worldMode === 'sandbox' ? trains.serializeAll() : [],
@@ -2088,6 +2185,10 @@ wss.on('connection', (ws) => {
           break;
         }
         if (player.world !== 'sandbox' || !store.inBounds(x, y, z)) return;
+        if (x === CELESVILLE_ELEV_CONFIG.buttonX && z === CELESVILLE_ELEV_CONFIG.buttonZ) {
+          callCelesvilleElevator(y < SANDBOX_CELESVILLE_ORIGIN.y + 6 ? 1 : 3, player.nickname, ws);
+          break;
+        }
         const cur = store.getBlock(x, y, z);
         if (!cur || !cur.startsWith('btn_')) return;
         const pk = `btn:${x},${y},${z}`;
@@ -2122,10 +2223,14 @@ wss.on('connection', (ws) => {
       }
 
       case 'elevator_call': {
-        if (player.world !== 'center') return;
         const floor = Number(msg.floor);
-        if (!Number.isInteger(floor) || floor < 1 || floor > 7) return;
-        callCenterElevator(floor, player.nickname, ws);
+        if (player.world === 'center') {
+          if (!Number.isInteger(floor) || floor < 1 || floor > 7) return;
+          callCenterElevator(floor, player.nickname, ws);
+        } else if (player.world === 'sandbox') {
+          if (floor !== 1 && floor !== 3) return;
+          callCelesvilleElevator(floor, player.nickname, ws);
+        }
         break;
       }
 

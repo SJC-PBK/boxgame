@@ -713,7 +713,13 @@ export class WorldExtras {
       return;
     }
     const cfg = state.config;
+    const cfgSig = `${cfg.minX},${cfg.maxX},${cfg.minZ},${cfg.maxZ}`;
+    if (this._elevGroup && this._elevCfgSig !== cfgSig) {
+      this.scene.remove(this._elevGroup);
+      this._elevGroup = null;
+    }
     if (!this._elevGroup) {
+      this._elevCfgSig = cfgSig;
       const g = new THREE.Group();
       const w = cfg.maxX - cfg.minX; // 2
       const d = cfg.maxZ - cfg.minZ; // 3
@@ -800,8 +806,8 @@ export class WorldExtras {
   isNearElevator(pos) {
     if (!this._elevState || !this._elevState.config) return false;
     const c = this._elevState.config;
-    return pos.x >= c.minX - 1.5 && pos.x <= c.maxX + 1.5 &&
-           pos.z >= c.minZ - 0.2 && pos.z <= c.maxZ + 2.5;
+    return pos.x >= c.minX - 2.6 && pos.x <= c.maxX + 2.6 &&
+           pos.z >= c.minZ - 2.6 && pos.z <= c.maxZ + 2.6;
   }
 
   // ---- Iconic Navy-Blue Freestanding Pylon Sign (1F Entrance, Photo 6!) ----

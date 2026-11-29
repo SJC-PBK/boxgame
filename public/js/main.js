@@ -8,7 +8,7 @@ import { RegionVisualizer } from './regions.js';
 import { SkySystem } from './sky.js';
 import { SoundEngine } from './sound.js';
 import { AnimalRenderer } from './animals.js';
-import { WorldExtras } from './worldExtras.js?v=20261128k';
+import { WorldExtras } from './worldExtras.js?v=20261129a';
 import { TouchControls } from './touchControls.js?v=20261128b';
 import { GameUI } from './ui.js?v=20261128j';
 import { getBiomeAt, getBiomeLabel } from '../shared/terrainGen.js';
@@ -1701,9 +1701,13 @@ window.addEventListener('keydown', (e) => {
 
   if (e.code.startsWith('Digit') || e.code.startsWith('Numpad')) {
     const n = Number(e.code.replace(/^(Digit|Numpad)/, ''));
-    if (currentWorldMode === 'center' && (worldExtras.isInsideElevator(playerPos) || worldExtras.isNearElevator(playerPos)) && n >= 1 && n <= 7) {
-      send({ type: 'elevator_call', floor: n });
-      return;
+    if ((currentWorldMode === 'center' || currentWorldMode === 'sandbox') && (worldExtras.isInsideElevator(playerPos) || worldExtras.isNearElevator(playerPos))) {
+      const es = worldExtras.getElevatorState();
+      const allowed = es?.config?.floors?.map(f => f.floor) || [];
+      if (allowed.includes(n)) {
+        send({ type: 'elevator_call', floor: n });
+        return;
+      }
     }
     // Only intercept 0..9 AFTER boarding a train: 0 uncouples & retrieves the last passenger car, 1..9 switches cars!
     if (currentWorldMode === 'sandbox' && ridingTrain) {
@@ -1975,8 +1979,8 @@ function updatePhysics(dt) {
     onGround = true;
   }
 
-  // Real moving elevator cab riding physics (Happiness Plus Center)
-  if (currentWorldMode === 'center' && worldExtras.isInsideElevator(playerPos)) {
+  // Real moving elevator cab riding physics (Happiness Plus Center & Sandbox Celesville!)
+  if ((currentWorldMode === 'center' || currentWorldMode === 'sandbox') && worldExtras.isInsideElevator(playerPos)) {
     const cabTopY = worldExtras.getElevatorTopY();
     const evState = worldExtras.getElevatorState();
     if (!flyMode && cabTopY !== null && playerPos.y <= cabTopY + 1.1 && playerPos.y >= cabTopY - 1.6) {
@@ -1985,7 +1989,7 @@ function updatePhysics(dt) {
       onGround = true;
     }
     if (evState && evState.moving && evState.config) {
-      playerPos.z = Math.min(playerPos.z, evState.config.maxZ - 0.35);
+      playerPos.z = Math.max(evState.config.minZ + 0.32, Math.min(evState.config.maxZ - 0.35, playerPos.z));
       playerPos.x = Math.max(evState.config.minX + 0.32, Math.min(evState.config.maxX - 0.32, playerPos.x));
     }
   }
@@ -2057,14 +2061,15 @@ function animate(now) {
     const isMoving = updatePhysics(dt);
     remotePlayers.update(dt);
     animalRenderer.update(dt);
-    // Update Happiness Plus Center Elevator HUD when inside or right outside elevator
+    // Update Real Moving Elevator HUD when inside or right outside elevator (Center 1-7F or Sandbox Celesville 1F/3F!)
     const elElevHud = document.getElementById('elevator-hud');
     if (elElevHud) {
-      const showElev = currentWorldMode === 'center' && (worldExtras.isInsideElevator(playerPos) || worldExtras.isNearElevator(playerPos));
+      const showElev = (currentWorldMode === 'center' || currentWorldMode === 'sandbox') && (worldExtras.isInsideElevator(playerPos) || worldExtras.isNearElevator(playerPos));
       elElevHud.classList.toggle('hidden', !showElev);
       if (showElev) {
         const es = worldExtras.getElevatorState();
         if (es) {
+          const allowedFloors = new Set((es.config?.floors || []).map(f => f.floor));
           const led = document.getElementById('elev-hud-floor');
           if (led) {
             const arrow = es.moving ? (es.targetFloor > es.floor ? '▲ ' : '▼ ') : '';
@@ -2073,6 +2078,7 @@ function animate(now) {
           }
           elElevHud.querySelectorAll('.elev-btn').forEach((b) => {
             const fn = Number(b.dataset.floor);
+            b.classList.toggle('hidden', allowedFloors.size > 0 && !allowedFloors.has(fn));
             b.classList.toggle('active', fn === (es.moving ? es.targetFloor : es.floor));
           });
         }
