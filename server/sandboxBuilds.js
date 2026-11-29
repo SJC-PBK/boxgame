@@ -7,6 +7,7 @@ import { BLOCKS } from './blocks.js';
 export const SANDBOX_CENTER_ORIGIN = { x: -75, y: 34, z: 94 };
 export const SANDBOX_VILLA_ORIGIN = { x: -78, y: 36, z: -45 };
 export const SANDBOX_VILLA_BOUNDS = { minX: -80, maxX: -42, minY: 30, maxY: 64, minZ: -66, maxZ: -24 };
+export const SANDBOX_CELESVILLE_ORIGIN = { x: 48, y: 36, z: 28 };
 export const SANDBOX_CENTER_SNAPSHOT_NUM = 13;
 
 // Load snapshot #13 data if available (falling back to live centerFurn/signOverrides/centerPylon)
@@ -717,4 +718,365 @@ export function stampSampleTrainLoop(store, trains) {
   if (trains && !trains.findTrainNear(-6, Y, 10, 8)) {
     trains.spawnTrain(-6, Y, 10, 1, 3, 'System', false);
   }
+}
+
+// 10-Story Mixed-Use Residential & Commercial Building ("우진셀레스빌") at (48, 36, 28):
+// - 1F & 2F: Brick/stone commercial shops (고양꼬치, 오사랑곱창, 셀레스빌 주차장 입구, 조은부동산, 채움 요가, 무결 태권도, 병의원, 주민대표회의)
+// - 3F..10F: Bright white exterior with vertical warm gold/wood accent stripes & wide balcony glass windows
+// - Every residential floor (3F..10F) follows the exact 3BR + 2BA + Living + L-Kitchen + 3 Balconies + Stairwell + Elevator floor plan!
+export function stampCelesvilleIntoSandbox(store, origin = SANDBOX_CELESVILLE_ORIGIN) {
+  const ox = origin.x, oy = origin.y, oz = origin.z;
+  const W = 24; // dx: 0..24 (25 blocks wide)
+  const D = 19; // dz: 0..19 (20 blocks deep)
+  const FLOORS = 10; // 1F..2F commercial + 3F..10F residential
+  const FH = 5;      // 5 blocks per floor (4 interior clearance + 1 slab) -> y = 36..86
+  let placed = 0;
+
+  const setB = (dx, dy, dz, id, facing) => {
+    const x = ox + dx, y = oy + dy, z = oz + dz;
+    if (!store.inBounds(x, y, z)) return;
+    store.setBlock(x, y, z, id, 'System');
+    if (id && facing !== undefined) store.setFacing(x, y, z, facing & 3);
+    if (id) placed++;
+  };
+  const fill = (x0, y0, z0, x1, y1, z1, id, facing) => {
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        for (let z = z0; z <= z1; z++) setB(x, y, z, id, facing);
+      }
+    }
+  };
+  const door = (dx, dy, dz, id, facing) => {
+    setB(dx, dy, dz, id, facing);
+    setB(dx, dy + 1, dz, id, facing);
+  };
+  const sign = (dx, dy, dz, text, facing = 0) => {
+    setB(dx, dy, dz, 'sign_fixed', facing);
+    const x = ox + dx, y = oy + dy, z = oz + dz;
+    store.signs[`${x},${y},${z}`] = { x, y, z, text, author: 'System', fixed: true, facing: facing & 3 };
+  };
+
+  // 1. Clear airspace & lay solid foundation + front sidewalk (dz = -4..-1)
+  fill(-1, 0, -5, W + 1, FLOORS * FH + 5, D + 1, null);
+  fill(-1, -4, -5, W + 1, -1, D + 1, 'stone');
+  // Front paved sidewalk along North face (dz = -4..-1)
+  fill(-1, -1, -4, W + 1, -1, -1, 'cobble');
+  fill(-1, -1, -1, W + 1, -1, -1, 'stone');
+  // Two lush street trees in front-left corner (matching the photo!)
+  for (const tx of [1, 4]) {
+    setB(tx, -1, -3, 'dirt');
+    fill(tx, 0, -3, tx, 4, -3, 'wood');
+    fill(tx - 1, 3, -4, tx + 1, 5, -2, 'leaves');
+    setB(tx, 6, -3, 'leaves');
+  }
+
+  // Helper: build shared stairwell (dx=1..7, dz=15..18) + elevator shaft (dx=16..19, dz=15..18) on every floor
+  const buildCore = (yBase, floorNum) => {
+    // Solid core enclosure walls
+    fill(0, yBase + 1, 14, 20, yBase + 4, 14, 'wool_white'); // north core wall
+    fill(0, yBase + 1, 19, 20, yBase + 4, 19, 'wool_white'); // south exterior wall
+    fill(7, yBase + 1, 15, 7, yBase + 4, 18, 'wool_white');  // stairwell east wall
+    fill(15, yBase + 1, 15, 15, yBase + 4, 18, 'stone');     // elevator west wall
+    fill(20, yBase + 1, 15, 20, yBase + 4, 18, 'stone');     // elevator east wall
+    // Lobby floor & ceiling light
+    fill(8, yBase, 15, 14, yBase, 18, 'wool_white');
+    setB(11, yBase + 4, 16, 'lamp');
+    // Stairwell fire door (dx=7, dz=16)
+    door(7, yBase + 1, 16, 'door_iron_closed', 1);
+    // Floor number sign in lobby
+    sign(13, yBase + 2, 15, `🏢 우진셀레스빌\n${floorNum}층 (${floorNum}F)`, 2);
+
+    // Elevator shaft interior (dx=16..19, dz=15..18): steel-lined shaft + climbable ladder + floor button!
+    fill(16, yBase, 15, 19, yBase + 4, 18, null);
+    if (floorNum === 1) fill(16, yBase, 15, 19, yBase, 18, 'stone');
+    fill(16, yBase + 1, 19, 19, yBase + 4, 19, 'stone');
+    // Elevator doorway facing North-West lobby (dx=15, dz=16..17)
+    door(15, yBase + 1, 16, 'door_iron_closed', 3);
+    setB(14, yBase + 2, 17, 'btn_metal', 3);
+    // Fast vertical ladder on inside back wall of shaft (dx=18, dz=18)
+    for (let dy = 0; dy <= 4; dy++) setB(18, yBase + dy, 18, 'ladder', 0);
+    setB(17, yBase + 4, 16, 'lamp');
+
+    // Split return stairs in stairwell (dx=1..6, dz=15..18) climbing from yBase -> yBase + 5!
+    fill(1, yBase, 15, 6, yBase, 18, 'stone');
+    if (floorNum < FLOORS) {
+      // Clear ceiling opening above stairwell so player walks smoothly up to next floor
+      fill(1, yBase + 5, 15, 6, yBase + 5, 18, null);
+      // Center divider wall between UP & DOWN flights
+      fill(3, yBase + 1, 16, 5, yBase + 4, 16, 'stone');
+      // Flight 1 (South side dz=17..18, climbing West from dx=5 -> dx=3, yBase+1 -> yBase+3)
+      setB(5, yBase + 1, 17, 'stairs_stone', 3); setB(5, yBase + 1, 18, 'stairs_stone', 3);
+      setB(4, yBase + 2, 17, 'stairs_stone', 3); setB(4, yBase + 2, 18, 'stairs_stone', 3);
+      setB(3, yBase + 3, 17, 'stairs_stone', 3); setB(3, yBase + 3, 18, 'stairs_stone', 3);
+      // Mid-landing at West end (dx=1..2, dz=15..18, y = yBase + 3)
+      fill(1, yBase + 3, 15, 2, yBase + 3, 18, 'stone');
+      // Flight 2 (North side dz=15, climbing East from dx=3 -> dx=5, yBase+4 -> yBase+5)
+      setB(3, yBase + 4, 15, 'stairs_stone', 1);
+      setB(4, yBase + 5, 15, 'stairs_stone', 1);
+      // Upper arrival landing at dx=5..6, dz=15..16 (y = yBase + 5)
+      fill(5, yBase + 5, 15, 6, yBase + 5, 16, 'stone');
+    }
+    setB(2, yBase + 4, 16, 'lamp');
+  };
+
+  // =========================================================================
+  // 1F (yBase = 0): Commercial Street Shops + Parking Entrance + Main Lobby
+  // =========================================================================
+  {
+    const y0 = 0;
+    fill(0, y0, 0, W, y0, D, 'stone');
+    // Exterior 1F walls: warm dark stone & brick commercial podium
+    fill(0, y0 + 1, 0, W, y0 + 4, 0, 'stone');
+    fill(0, y0 + 1, D, W, y0 + 4, D, 'stone');
+    fill(0, y0 + 1, 0, 0, y0 + 4, D, 'brick');
+    fill(W, y0 + 1, 0, W, y0 + 4, D, 'brick');
+    // Signboard band across top of 1F (dy = 4)
+    fill(0, y0 + 4, 0, W, y0 + 4, 0, 'coal_ore');
+
+    // Shop 1 (Left, dx=1..7, dz=1..13): 고양꼬치 & 오사랑곱창
+    fill(1, y0, 1, 7, y0, 13, 'planks');
+    fill(7, y0 + 1, 1, 7, y0 + 4, 13, 'wool_white');
+    fill(1, y0 + 1, 0, 6, y0 + 3, 0, 'glass');
+    door(3, y0 + 1, 0, 'door_glass_closed', 0);
+    setB(2, y0 + 1, 4, 'furn_cafe_table'); setB(2, y0 + 1, 5, 'furn_office_chair', 0);
+    setB(5, y0 + 1, 4, 'furn_cafe_table'); setB(5, y0 + 1, 5, 'furn_office_chair', 0);
+    setB(2, y0 + 1, 9, 'furn_cafe_table'); setB(5, y0 + 1, 9, 'furn_cafe_table');
+    setB(4, y0 + 4, 6, 'lamp'); setB(4, y0 + 4, 11, 'lamp');
+    sign(2, y0 + 4, -1, '🍢 고양꼬치\n🔥 오사랑곱창', 0);
+
+    // Main Residential Entrance Corridor (dx=8..10, dz=0..14) -> leads to 1F Lobby, Stairs & Elevator!
+    fill(8, y0, 1, 10, y0, 14, 'wool_white');
+    fill(10, y0 + 1, 1, 10, y0 + 4, 13, 'stone');
+    fill(8, y0 + 1, 0, 9, y0 + 3, 0, 'glass');
+    door(9, y0 + 1, 0, 'door_glass_closed', 0);
+    setB(9, y0 + 4, 5, 'lamp'); setB(9, y0 + 4, 11, 'lamp');
+    sign(9, y0 + 4, -1, '🏢 우진셀레스빌\n주출입구 (3F~10F)', 0);
+
+    // Parking Garage Entrance (dx=11..15, dz=0..13): "셀레스빌 OUT 🅿 IN"
+    fill(11, y0, 1, 15, y0, 13, 'cobble');
+    fill(15, y0 + 1, 1, 15, y0 + 4, 13, 'stone');
+    fill(11, y0 + 1, 0, 14, y0 + 3, 0, null); // Open vehicle driveway!
+    fill(11, y0, 0, 14, y0, 0, 'wool_yellow'); // Yellow speed bump curb
+    setB(13, y0 + 4, 4, 'lamp'); setB(13, y0 + 4, 10, 'lamp');
+    sign(13, y0 + 4, -1, '🅿️ 셀레스빌 주차장\nOUT ◀  ▶ IN', 0);
+
+    // Shop 2 (Right corner, dx=16..23, dz=1..13): "The 조은부동산 공인중개사사무소"
+    fill(16, y0, 1, 23, y0, 13, 'wool_white');
+    fill(16, y0 + 1, 0, 23, y0 + 3, 0, 'glass');
+    fill(W, y0 + 1, 1, W, y0 + 3, 12, 'glass');
+    door(19, y0 + 1, 0, 'door_glass_closed', 0);
+    setB(17, y0 + 1, 5, 'furn_office_desk', 0); setB(17, y0 + 1, 6, 'furn_office_chair', 0);
+    setB(21, y0 + 1, 5, 'furn_office_desk', 0); setB(21, y0 + 1, 6, 'furn_office_chair', 0);
+    setB(19, y0 + 1, 10, 'furn_sofa', 0); setB(22, y0 + 1, 10, 'furn_potted_plant');
+    setB(19, y0 + 4, 4, 'lamp'); setB(21, y0 + 4, 10, 'lamp');
+    sign(20, y0 + 4, -1, '🏠 The 조은부동산\n공인중개사사무소', 0);
+
+    buildCore(y0, 1);
+    // Open hallway passage from residential entrance corridor into 1F lobby
+    fill(8, y0 + 1, 14, 10, y0 + 3, 14, null);
+  }
+
+  // =========================================================================
+  // 2F (yBase = 5): Commercial 2nd Floor (무결 태권도 · 채움 요가 · 병의원 · 주민대표회의)
+  // =========================================================================
+  {
+    const y0 = FH;
+    fill(0, y0, 0, W, y0, D, 'stone');
+    fill(0, y0 + 1, 0, W, y0 + 4, 0, 'brick');
+    fill(0, y0 + 1, D, W, y0 + 4, D, 'brick');
+    fill(0, y0 + 1, 0, 0, y0 + 4, D, 'brick');
+    fill(W, y0 + 1, 0, W, y0 + 4, D, 'brick');
+    // Wide 2F commercial windows with blue accent band (matching photo!)
+    fill(1, y0 + 2, 0, 23, y0 + 3, 0, 'glass');
+    fill(1, y0 + 1, 0, 23, y0 + 1, 0, 'wool_blue');
+    fill(W, y0 + 2, 1, W, y0 + 3, 13, 'glass');
+    fill(0, y0 + 2, 1, 0, y0 + 3, 13, 'glass');
+
+    // Left 2F Studio (dx=1..11, dz=1..13): 무결 태권도 / 채움 요가
+    fill(1, y0, 1, 11, y0, 13, 'planks');
+    fill(12, y0 + 1, 1, 12, y0 + 4, 13, 'wool_white');
+    setB(5, y0 + 4, 6, 'lamp'); setB(9, y0 + 4, 6, 'lamp');
+    sign(6, y0 + 4, -1, '🥋 무결 태권도\n🧘 채움 요가 (2F)', 0);
+
+    // Right 2F Office/Clinic (dx=13..23, dz=1..13): 병의원 / 주민 대표 회의실
+    fill(13, y0, 1, 23, y0, 13, 'wool_white');
+    setB(16, y0 + 1, 5, 'furn_white_table'); setB(17, y0 + 1, 5, 'furn_white_table');
+    setB(16, y0 + 1, 6, 'furn_office_chair', 0); setB(17, y0 + 1, 6, 'furn_office_chair', 0);
+    setB(21, y0 + 1, 5, 'furn_office_desk', 0); setB(21, y0 + 1, 6, 'furn_office_chair', 0);
+    setB(18, y0 + 1, 10, 'furn_tv_screen', 0);
+    setB(17, y0 + 4, 6, 'lamp'); setB(21, y0 + 4, 10, 'lamp');
+    sign(18, y0 + 4, -1, '🏥 병의원 임대\n🏛️ 주민 대표 회의', 0);
+
+    buildCore(y0, 2);
+    // Doors from 2F elevator lobby into both 2F commercial units
+    door(9, y0 + 1, 14, 'door_glass_closed', 0);
+    door(13, y0 + 1, 14, 'door_glass_closed', 0);
+  }
+
+  // =========================================================================
+  // 3F .. 10F (yBase = 10..45): Residential Tower (Exact Floor Plan!)
+  // =========================================================================
+  for (let floorNum = 3; floorNum <= FLOORS; floorNum++) {
+    const y0 = (floorNum - 1) * FH;
+
+    // 1. Floor slab & crisp bright WHITE residential exterior walls (matching photo!)
+    fill(0, y0, 0, W, y0, D, 'wool_white');
+    fill(0, y0 + 1, 0, W, y0 + 4, 0, 'wool_white');
+    fill(0, y0 + 1, D, W, y0 + 4, D, 'wool_white');
+    fill(0, y0 + 1, 0, 0, y0 + 4, D, 'wool_white');
+    fill(W, y0 + 1, 0, W, y0 + 4, D, 'wool_white');
+
+    // Signature vertical warm gold/yellow & wood-brown accent stripes on white facade (from photo!)
+    for (let dy = 1; dy <= 4; dy++) {
+      setB(7, y0 + dy, 0, 'wool_yellow');
+      setB(14, y0 + dy, 0, 'planks');
+      setB(7, y0 + dy, D, 'wool_yellow');
+      setB(14, y0 + dy, D, 'planks');
+    }
+    // Horizontal balcony slab trim & wide residential windows along East (long balcony) & North/West
+    fill(W, y0 + 1, 4, W, y0 + 1, 18, 'stone');       // balcony railing base
+    fill(W, y0 + 2, 4, W, y0 + 3, 18, 'glass');       // wide panoramic balcony glass!
+    fill(16, y0 + 2, 0, 19, y0 + 3, 0, 'glass');      // Master BR North window
+    fill(5, y0 + 2, 0, 8, y0 + 3, 0, 'glass');        // BR2 North window
+    fill(0, y0 + 2, 1, 0, y0 + 3, 4, 'glass');        // Top-left balcony window
+    fill(0, y0 + 2, 10, 0, y0 + 3, 13, 'glass');      // Bottom-left balcony window
+    fill(2, y0 + 2, D, 5, y0 + 3, D, 'glass');        // Stairwell window
+
+    // 2. Shared Stairwell & Elevator Core (dz = 14..19, dx = 0..20)
+    buildCore(y0, floorNum);
+
+    // 3. Unit Interior Floors (Exact Floor Plan!)
+    // Living Room & Kitchen warm wood planks (dx=1..20, dz=5..13)
+    fill(1, y0, 5, 20, y0, 13, 'planks');
+    // Master Bedroom (dx=16..20, dz=1..5) + BR2 (dx=4..9, dz=1..4) + BR3 (dx=4..9, dz=10..13)
+    fill(16, y0, 1, 20, y0, 5, 'sand');
+    fill(4, y0, 1, 9, y0, 4, 'sand');
+    fill(4, y0, 10, 9, y0, 13, 'sand');
+    // Main Bathroom (dx=10..12, dz=1..4) & En-suite Master Bathroom (dx=13..15, dz=1..3)
+    fill(10, y0, 1, 12, y0, 4, 'wool_white');
+    fill(13, y0, 1, 15, y0, 3, 'wool_white');
+    // 3 Balconies: Right full-length (dx=21..23, dz=4..18), Top-left (dx=1..3, dz=1..4), Bottom-left (dx=1..3, dz=10..13)
+    fill(21, y0, 4, 23, y0, 18, 'slab_white');
+    fill(21, y0, 4, 23, y0, 18, 'wool_white');
+    fill(1, y0, 1, 3, y0, 4, 'wool_white');
+    fill(1, y0, 10, 3, y0, 13, 'wool_white');
+    // Checkered Foyer (현관, dx=10..12, dz=12..13)
+    for (let fx = 10; fx <= 12; fx++) {
+      for (let fz = 12; fz <= 13; fz++) {
+        setB(fx, y0, fz, (fx + fz) % 2 === 0 ? 'wool_white' : 'stone');
+      }
+    }
+
+    // 4. Interior Partition Walls (matching every room boundary in the floor plan!)
+    // Front Unit Entry Door from Lobby into Foyer (dx=11, dz=14)
+    door(11, y0 + 1, 14, 'door_iron_closed', 0);
+    sign(10, y0 + 2, 15, `🏠 ${floorNum}01호`, 2);
+
+    // Top-left Balcony <-> BR2 glass wall (dx=3, dz=1..4)
+    fill(3, y0 + 1, 1, 3, y0 + 4, 4, 'wool_white');
+    fill(3, y0 + 2, 2, 3, y0 + 3, 3, 'glass');
+    door(3, y0 + 1, 2, 'door_glass_closed', 1);
+
+    // BR2 South wall (dz=5, dx=1..9) & East wall (dx=9, dz=1..5)
+    fill(1, y0 + 1, 5, 9, y0 + 4, 5, 'wool_white');
+    fill(9, y0 + 1, 1, 9, y0 + 4, 5, 'wool_white');
+    door(8, y0 + 1, 5, 'door_closed', 2); // BR2 door
+
+    // Main Bathroom (dx=10..12, dz=1..4) walls
+    fill(12, y0 + 1, 1, 12, y0 + 4, 5, 'wool_white');
+    fill(10, y0 + 1, 5, 12, y0 + 4, 5, 'wool_white');
+    door(10, y0 + 1, 5, 'door_closed', 2); // Main Bath door
+
+    // En-suite Master Bathroom (dx=13..15, dz=1..3) walls
+    fill(15, y0 + 1, 1, 15, y0 + 4, 5, 'wool_white');
+    fill(13, y0 + 1, 3, 15, y0 + 4, 3, 'wool_white');
+    fill(13, y0 + 1, 5, 15, y0 + 4, 5, 'wool_white');
+    door(14, y0 + 1, 3, 'door_closed', 2); // En-suite bath door into Master alcove!
+
+    // Master Bedroom (dx=16..20, dz=1..5) South wall (dz=6, dx=15..20)
+    fill(15, y0 + 1, 6, 20, y0 + 4, 6, 'wool_white');
+    door(15, y0 + 1, 5, 'door_closed', 3); // Master Bedroom door opening into Living Room!
+
+    // Living Room <-> Full-Length Right Balcony sliding glass wall (dx=20, dz=4..18)
+    fill(20, y0 + 1, 4, 20, y0 + 4, 18, 'wool_white');
+    fill(20, y0 + 1, 7, 20, y0 + 3, 12, 'glass');
+    door(20, y0 + 1, 9, 'door_glass_closed', 1); // Balcony sliding door
+
+    // BR3 (dx=4..9, dz=10..13) walls + Bottom-left Balcony (dx=1..3, dz=10..13)
+    fill(1, y0 + 1, 9, 9, y0 + 4, 9, 'wool_white');
+    fill(9, y0 + 1, 10, 9, y0 + 4, 13, 'wool_white');
+    fill(3, y0 + 1, 10, 3, y0 + 4, 13, 'wool_white');
+    door(9, y0 + 1, 11, 'door_closed', 1);       // BR3 door to Living Room
+    door(3, y0 + 1, 11, 'door_glass_closed', 1); // BR3 to utility balcony
+    door(2, y0 + 1, 9, 'door_glass_closed', 0);  // Kitchen to utility balcony
+
+    // 5. Interior Furniture & Fixtures (Every room furnished!)
+    // Kitchen (L-shaped counter along West dx=1, dz=6..8 & North dx=1..4, dz=6)
+    setB(1, y0 + 1, 6, 'wool_white');
+    setB(2, y0 + 1, 6, 'furnace'); // Gas stove
+    setB(3, y0 + 1, 6, 'wool_white');
+    setB(4, y0 + 1, 6, 'chest');   // Refrigerator / pantry
+    setB(1, y0 + 1, 7, 'stone');   // Sink
+    setB(1, y0 + 1, 8, 'wool_white');
+    setB(5, y0 + 1, 8, 'furn_cafe_table'); // Dining table
+
+    // Living Room (Sofa, coffee table, TV, potted plant)
+    setB(15, y0 + 1, 12, 'furn_sofa', 0);
+    setB(16, y0 + 1, 12, 'furn_sofa', 0);
+    setB(17, y0 + 1, 12, 'furn_sofa', 0);
+    setB(16, y0 + 1, 10, 'furn_cafe_table');
+    setB(16, y0 + 1, 7, 'furn_tv_screen', 2);
+    setB(19, y0 + 1, 7, 'furn_potted_plant');
+
+    // Master Bedroom (안방)
+    setB(18, y0 + 1, 2, 'bed'); setB(19, y0 + 1, 2, 'bed');
+    setB(19, y0 + 1, 5, 'furn_cabinet');
+    // Main Bathroom (욕조 + 변기 + 세면대)
+    setB(10, y0 + 1, 1, 'water'); setB(11, y0 + 1, 1, 'water'); // Bathtub
+    setB(11, y0 + 1, 3, 'furn_toilet_closed', 3);
+    setB(11, y0 + 1, 2, 'stone'); // Sink
+    // En-suite Bathroom (부부욕실 변기 + 세면대)
+    setB(13, y0 + 1, 1, 'furn_toilet_closed', 1);
+    setB(13, y0 + 1, 2, 'stone');
+    // BR2 (침실2)
+    setB(5, y0 + 1, 2, 'bed');
+    setB(6, y0 + 1, 4, 'furn_office_desk', 2);
+    // BR3 (침실3)
+    setB(5, y0 + 1, 12, 'bed');
+    setB(7, y0 + 1, 12, 'furn_office_desk', 2);
+
+    // Ceiling Lamps in every room
+    setB(15, y0 + 4, 9, 'lamp');
+    setB(6, y0 + 4, 7, 'lamp');
+    setB(18, y0 + 4, 3, 'lamp');
+    setB(6, y0 + 4, 2, 'lamp');
+    setB(6, y0 + 4, 11, 'lamp');
+    setB(11, y0 + 4, 3, 'lamp');
+    setB(14, y0 + 4, 2, 'lamp');
+    setB(22, y0 + 4, 10, 'lamp');
+  }
+
+  // =========================================================================
+  // Rooftop Deck (y = FLOORS * FH = 50 -> world Y = 86)
+  // =========================================================================
+  const roofY = FLOORS * FH;
+  fill(0, roofY, 0, W, roofY, D, 'stone');
+  // White rooftop parapet walls around perimeter
+  fill(0, roofY + 1, 0, W, roofY + 2, 0, 'wool_white');
+  fill(0, roofY + 1, D, W, roofY + 2, D, 'wool_white');
+  fill(0, roofY + 1, 0, 0, roofY + 2, D, 'wool_white');
+  fill(W, roofY + 1, 0, W, roofY + 2, D, 'wool_white');
+  // Elevator & Stairwell rooftop penthouse headhouse
+  fill(1, roofY + 1, 14, 20, roofY + 3, 19, 'wool_white');
+  fill(1, roofY + 4, 14, 20, roofY + 4, 19, 'stone');
+  fill(2, roofY + 1, 15, 19, roofY + 3, 18, null);
+  door(11, roofY + 1, 14, 'door_iron_closed', 0);
+  // Rooftop lighting & skyline sign
+  setB(4, roofY + 2, 4, 'lamp'); setB(20, roofY + 2, 4, 'lamp');
+  sign(12, roofY + 2, -1, '🏢 우진셀레스빌\n10층 주상복합 아파트', 0);
+
+  store.saveNow('world');
+  store.saveNow('facings');
+  store.saveNow('signs');
+  return { placed, origin };
 }

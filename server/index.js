@@ -16,8 +16,8 @@ import { TrainManager, isRailBlock } from './trains.js';
 import { createJobVillageWorld } from './jobWorld.js';
 import { createCenterWorld } from './centerWorld.js';
 import {
-  stampCenterIntoSandbox, stampVillaIntoSandbox, propagateVillaFrom402, stampSampleTrainLoop, getSandboxCenterPylon,
-  SANDBOX_CENTER_ORIGIN, SANDBOX_VILLA_ORIGIN, SANDBOX_VILLA_BOUNDS
+  stampCenterIntoSandbox, stampVillaIntoSandbox, propagateVillaFrom402, stampSampleTrainLoop, stampCelesvilleIntoSandbox, getSandboxCenterPylon,
+  SANDBOX_CENTER_ORIGIN, SANDBOX_VILLA_ORIGIN, SANDBOX_VILLA_BOUNDS, SANDBOX_CELESVILLE_ORIGIN
 } from './sandboxBuilds.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -111,16 +111,17 @@ const SANDBOX_CENTER_PYLON = getSandboxCenterPylon(store);
 
 // Auto-stamp Happiness Plus Center clone (-75, 34, 94) and 5F Semi-Basement Villa (-78, 36, -45) into Sandbox once
 // Bump version marker when layout changes so live server re-stamps automatically on restart!
-const SANDBOX_BUILD_VERSION = 'v4-sample-train-loop';
+const SANDBOX_BUILD_VERSION = 'v5-celesville-apt';
 if (store.config.sandboxBuildVersion !== SANDBOX_BUILD_VERSION) {
   if (!store.config.sandboxBuildVersion) {
     const resC = stampCenterIntoSandbox(store, SANDBOX_CENTER_ORIGIN);
     console.log(`[SandboxBuilds] Stamped Happiness Plus Center (${resC.sourceLabel}, 180° rotated): ${resC.placed} blocks.`);
     const resV = stampVillaIntoSandbox(store, SANDBOX_VILLA_ORIGIN);
     console.log(`[SandboxBuilds] Stamped 5F Semi-Basement Villa: ${resV.placed} blocks.`);
+    stampSampleTrainLoop(store, trains);
   }
-  stampSampleTrainLoop(store, trains);
-  console.log('[SandboxBuilds] Stamped sample circular train loop & 3-car train near central spawn (-12..8, 37, 10..20).');
+  const resApt = stampCelesvilleIntoSandbox(store, SANDBOX_CELESVILLE_ORIGIN);
+  console.log(`[SandboxBuilds] Stamped 10F Woojin Celesville Apt at (${SANDBOX_CELESVILLE_ORIGIN.x}, ${SANDBOX_CELESVILLE_ORIGIN.y}, ${SANDBOX_CELESVILLE_ORIGIN.z}): ${resApt.placed} blocks.`);
   store.config.sandboxBuildVersion = SANDBOX_BUILD_VERSION;
   store.saveNow('config');
 }
