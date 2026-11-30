@@ -6,9 +6,9 @@ import { FirstPersonHand } from './heldItem.js';
 import { BlueprintProjector } from './blueprint.js';
 import { RegionVisualizer } from './regions.js';
 import { SkySystem } from './sky.js';
-import { SoundEngine } from './sound.js';
+import { SoundEngine } from './sound.js?v=20261130c';
 import { AnimalRenderer } from './animals.js';
-import { WorldExtras } from './worldExtras.js?v=20261129a';
+import { WorldExtras } from './worldExtras.js?v=20261130c';
 import { TouchControls } from './touchControls.js?v=20261128b';
 import { GameUI } from './ui.js?v=20261130a';
 import { getBiomeAt, getBiomeLabel } from '../shared/terrainGen.js';
@@ -488,6 +488,9 @@ function resetToLogin() {
   if (document.pointerLockElement) document.exitPointerLock();
   ui.closeModal();
   ui.closeChat();
+  sound.stopFireDrillAudio();
+  worldExtras.stopFireDrill();
+  document.getElementById('fire-drill-banner')?.classList.add('hidden');
   remotePlayers.clear();
   animalRenderer.clear();
   worldExtras.syncRemoteLinks([]);
@@ -505,6 +508,10 @@ const nickInput = document.getElementById('nickname-input');
 const loginError = document.getElementById('login-error');
 
 // World mode selector on Login Screen
+document.getElementById('btn-fire-drill-stop')?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  send({ type: 'fire_drill_stop' });
+});
 document.getElementById('elevator-hud')?.addEventListener('pointerdown', (e) => e.stopPropagation());
 document.getElementById('elevator-hud')?.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
 document.querySelectorAll('#elev-floor-btns .elev-btn').forEach((btn) => {
@@ -951,6 +958,20 @@ function handleServerMessage(msg) {
       if (typeof msg.ts === 'number') _wsPingMs = Math.max(0, Math.round(performance.now() - msg.ts));
       break;
 
+    case 'fire_drill_state':
+      if (msg.active) {
+        sound.playFireDrillAudio();
+        worldExtras.startFireDrill(msg.seed || Date.now());
+        document.getElementById('fire-drill-banner')?.classList.remove('hidden');
+        ui.toast('🚨 불이야!! 모의 화재 대피 훈련 시작! 계단을 통해 신속히 대피하세요!', 'error');
+      } else {
+        sound.stopFireDrillAudio();
+        worldExtras.stopFireDrill();
+        document.getElementById('fire-drill-banner')?.classList.add('hidden');
+        ui.toast('✅ 모의 화재 대피 훈련이 종료되었습니다.', 'success');
+      }
+      break;
+
     case 'elevator_state':
       worldExtras.syncElevator(msg.elevator);
       if (msg.chime) sound.playElevatorChime();
@@ -1277,6 +1298,12 @@ function handleRightClickOrInteract(interactOnly = false) {
       fpHand?.triggerSwing();
       sound.playDoor();
       send({ type: 'toggle_lever', x: currentHit.x, y: currentHit.y, z: currentHit.z });
+      return;
+    }
+    if (currentHit.block === 'fire_hydrant') {
+      fpHand?.triggerSwing();
+      sound.playDoor();
+      send({ type: 'fire_hydrant_press', x: currentHit.x, y: currentHit.y, z: currentHit.z });
       return;
     }
     if (currentHit.block.startsWith('btn_')) {

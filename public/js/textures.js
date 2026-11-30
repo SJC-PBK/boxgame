@@ -858,6 +858,24 @@ function drawBlockFace(blockId, face) {
         ctx.fillRect(0, 13, 16, 3);
         break;
       }
+      case 'fire_hydrant': {
+        // Crisp red Korean indoor fire hydrant cabinet with glowing red alarm bell & white emblem!
+        ctx.fillStyle = '#b91c1c';
+        ctx.fillRect(0, 0, 16, 16);
+        ctx.fillStyle = '#dc2626';
+        ctx.fillRect(1, 1, 14, 14);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(3, 2, 10, 4); // top white alarm panel
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(6, 3, 4, 2);  // red push button!
+        ctx.fillStyle = '#fee2e2';
+        ctx.fillRect(3, 8, 10, 6); // hose cabinet door
+        ctx.fillStyle = '#b91c1c';
+        ctx.fillRect(4, 9, 8, 4);
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(6, 10, 4, 2); // brass nozzle accent
+        break;
+      }
       case 'npc_beacon': {
         if (face === 'top') {
           // Crisp emerald pad with bold bright-yellow forward arrow pointing North (-Z, y=0)

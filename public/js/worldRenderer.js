@@ -1038,6 +1038,30 @@ export class WorldRenderer {
             continue;
           }
 
+          if (blockId === 'fire_hydrant') {
+            let lr = 0, lg = 0, lb = 0;
+            if (hasLight) {
+              const pIdx = this._padIdx(x - minPX, y, z - minPZ);
+              lr = padR[pIdx]; lg = padG[pIdx]; lb = padB[pIdx];
+            }
+            const fDir = this.facings.get(`${x},${y},${z}`) || 2;
+            // Tall sleek Korean indoor fire hydrant cabinet + glowing red emergency alarm bell & push button on top!
+            if (fDir === 0) {
+              pushSubBox(blockId, x, y, z, 0.16, 0, 0.62, 0.84, 1.38, 0.98, lr, lg, lb, 0.05);
+              pushSubBox('btn_red', x, y, z, 0.36, 1.08, 0.56, 0.64, 1.30, 0.64, 1.0, 0.25, 0.2, 0);
+            } else if (fDir === 1) {
+              pushSubBox(blockId, x, y, z, 0.02, 0, 0.16, 0.38, 1.38, 0.84, lr, lg, lb, 0.05);
+              pushSubBox('btn_red', x, y, z, 0.36, 1.08, 0.36, 0.44, 1.30, 0.64, 1.0, 0.25, 0.2, 0);
+            } else if (fDir === 2) {
+              pushSubBox(blockId, x, y, z, 0.16, 0, 0.02, 0.84, 1.38, 0.38, lr, lg, lb, 0.05);
+              pushSubBox('btn_red', x, y, z, 0.36, 1.08, 0.36, 0.64, 1.30, 0.44, 1.0, 0.25, 0.2, 0);
+            } else {
+              pushSubBox(blockId, x, y, z, 0.62, 0, 0.16, 0.98, 1.38, 0.84, lr, lg, lb, 0.05);
+              pushSubBox('btn_red', x, y, z, 0.56, 1.08, 0.36, 0.64, 1.30, 0.64, 1.0, 0.25, 0.2, 0);
+            }
+            continue;
+          }
+
           if (blockId.startsWith('btn_')) {
             let lr = 0, lg = 0, lb = 0;
             if (hasLight) {

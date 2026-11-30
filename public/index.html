@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Boxworld — 웹 3D 멀티플레이 블록 월드</title>
-  <link rel="stylesheet" href="./style.css?v=20261130b" />
+  <link rel="stylesheet" href="./style.css?v=20261130c" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -99,6 +99,12 @@
 
     <!-- F3 Debug Performance HUD -->
     <div id="debug-hud" class="debug-hud hidden"></div>
+
+    <!-- Fire Drill Emergency Banner (Happiness Plus Center) -->
+    <div id="fire-drill-banner" class="fire-drill-banner hidden">
+      <span>🚨 <b>모의 화재 대피 훈련 중!</b> 2~7층: 계단 → 2층 후문 · 1층: 1층 정문으로 대피하세요!</span>
+      <button type="button" id="btn-fire-drill-stop" class="btn-sm danger">훈련 종료</button>
+    </div>
 
     <!-- Happiness Plus Center: Moving Elevator Floor Panel HUD -->
     <div id="elevator-hud" class="elevator-hud hidden">
@@ -839,6 +845,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/main.js?v=20261130b"></script>
+  <script type="module" src="./js/main.js?v=20261130c"></script>
 </body>
 </html>

@@ -137,7 +137,8 @@ export const BLOCKS = {
   rail_gate_open:    { numId: 107,id: 'rail_gate_open',    name: '🚧 자동 건널목 차단봉',transparent: true,  solid: false, hardness: 0.4,  preferredTool: 'pickaxe', minTier: 0, drop: 'rail_gate_open',  sound: 'stone', stackable: 16, category: '기차' },
   rail_gate_closed:  { numId: 108,id: 'rail_gate_closed',  name: '🚧 차단봉 (닫힘)',     transparent: true,  solid: true,  hardness: 0.4,  preferredTool: 'pickaxe', minTier: 0, drop: 'rail_gate_open',  sound: 'stone', stackable: 16, category: '기차' },
   invisible_block:   { numId: 109,id: 'invisible_block',   name: '👻 투명 블록',         transparent: true,  solid: true,  hardness: 0.3,  preferredTool: null,      minTier: 0, drop: 'invisible_block', sound: 'glass', stackable: 64, category: '건축' },
-  npc_beacon:        { numId: 110,id: 'npc_beacon',        name: '🧑‍💼 NPC 비컨',         transparent: true,  solid: false, hardness: 0.3,  preferredTool: null,      minTier: 0, drop: 'npc_beacon',      sound: 'glass', stackable: 64, category: '관리자' }
+  npc_beacon:        { numId: 110,id: 'npc_beacon',        name: '🧑‍💼 NPC 비컨',         transparent: true,  solid: false, hardness: 0.3,  preferredTool: null,      minTier: 0, drop: 'npc_beacon',      sound: 'glass', stackable: 64, category: '관리자' },
+  fire_hydrant:      { numId: 111,id: 'fire_hydrant',      name: '🧯 옥내 소화전 (비상벨)', transparent: true, solid: true,  hardness: 0.5,  preferredTool: null,      minTier: 0, drop: 'fire_hydrant',    sound: 'stone', stackable: 16, category: '센터가구' }
 };
 
 export const RAIL_IDS = [
@@ -154,7 +155,7 @@ export const CENTER_FURNITURE_IDS = [
   'furn_office_desk', 'furn_office_chair', 'furn_white_table', 'furn_partition', 'furn_cabinet',
   'furn_potted_plant', 'furn_cafe_table', 'furn_sofa', 'furn_tv_screen', 'furn_ceiling_ac',
   'furn_toilet_closed', 'furn_toilet_open', 'furn_urinal',
-  'sign_fixed', ...BUTTON_IDS
+  'fire_hydrant', 'sign_fixed', ...BUTTON_IDS
 ];
 
 export function createCenterFurnitureBag() {

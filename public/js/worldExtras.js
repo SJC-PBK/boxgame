@@ -48,9 +48,11 @@ export class WorldExtras {
     this.remoteGroup = new THREE.Group();
     this.beaconGroup = new THREE.Group();
     this.npcGroup = new THREE.Group();
+    this.evacGroup = new THREE.Group();
     this.trainGroup = new THREE.Group();
-    this.scene.add(this.signGroup, this.portalGroup, this.remoteGroup, this.beaconGroup, this.npcGroup, this.trainGroup);
+    this.scene.add(this.signGroup, this.portalGroup, this.remoteGroup, this.beaconGroup, this.npcGroup, this.evacGroup, this.trainGroup);
     this._npcRigs = [];
+    this._evacuees = [];
     this._trainMeshes = new Map(); // trainId -> { group, unitMeshes: [], targetUnits: [] }
     this._trainSteams = [];
 
@@ -682,6 +684,7 @@ export class WorldExtras {
 
     this._updateElevator();
     this._updateTrains(dt);
+    this._updateEvacuees(dt);
     // Subtle typing / idle animation for staff NPCs
     if (this._npcRigs && this._npcRigs.length > 0) {
       const t = now * 0.008;
@@ -1130,6 +1133,239 @@ export class WorldExtras {
       }
     }
     return null;
+  }
+
+  // ---- Mock Fire Evacuation Drill: Panicked Evacuating NPC Crowds (X_X / TㅁT / >ㅁ<) ----
+  _makePanicFaceTexture(style, skinColor, hairColor) {
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = skinColor;
+    ctx.fillRect(0, 0, 128, 128);
+    ctx.fillStyle = hairColor;
+    ctx.fillRect(0, 0, 128, 28);
+    ctx.fillRect(0, 28, 14, 16);
+    ctx.fillRect(114, 28, 14, 16);
+
+    // Blue anime sweat drop on temple
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(102, 34, 10, 16);
+    ctx.fillStyle = '#e0f2fe';
+    ctx.fillRect(105, 37, 4, 6);
+
+    ctx.strokeStyle = '#0f172a';
+    ctx.fillStyle = '#0f172a';
+    ctx.lineWidth = 7;
+    ctx.lineCap = 'round';
+
+    if (style === 0) {
+      // X_X panicked face!
+      for (const cx of [38, 90]) {
+        ctx.beginPath(); ctx.moveTo(cx - 12, 48); ctx.lineTo(cx + 12, 72); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(cx + 12, 48); ctx.lineTo(cx - 12, 72); ctx.stroke();
+      }
+      // Wavy shocked mouth (_)
+      ctx.fillStyle = '#991b1b';
+      ctx.fillRect(46, 92, 36, 12);
+      ctx.strokeRect(46, 92, 36, 12);
+    } else if (style === 1) {
+      // TㅁT crying panicked face!
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(32, 62, 12, 34); // left tear stream
+      ctx.fillRect(84, 62, 12, 34); // right tear stream
+      ctx.fillStyle = '#0f172a';
+      // T eyes
+      ctx.fillRect(22, 50, 32, 8); ctx.fillRect(34, 54, 8, 20);
+      ctx.fillRect(74, 50, 32, 8); ctx.fillRect(86, 54, 8, 20);
+      // Square shouting ㅁ mouth!
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(48, 86, 32, 24);
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 5;
+      ctx.strokeRect(48, 86, 32, 24);
+    } else {
+      // >ㅁ< squeezed panic face!
+      ctx.beginPath(); ctx.moveTo(24, 48); ctx.lineTo(48, 60); ctx.lineTo(24, 72); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(104, 48); ctx.lineTo(80, 60); ctx.lineTo(104, 72); ctx.stroke();
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(48, 86, 32, 24);
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 5;
+      ctx.strokeRect(48, 86, 32, 24);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  startFireDrill(seed = Date.now()) {
+    this.stopFireDrill();
+    let s = (Number(seed) || 12345) >>> 0;
+    const rand = () => {
+      s = (Math.imul(1664525, s) + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
+    const pick = (arr) => arr[Math.floor(rand() * arr.length)];
+    const skins = ['#f5cfa0', '#f1c69c', '#ecc092', '#f7d5b0', '#e5b887'];
+    const hairs = ['#18181b', '#3b2416', '#451a03', '#334155', '#78350f'];
+    const shirts = ['#ef4444', '#3b82f6', '#22c55e', '#f59e0b', '#a855f7', '#06b6d4', '#ec4899', '#334155', '#f8fafc'];
+    const pants = ['#1e293b', '#334155', '#1e3a8a', '#3f3f46', '#111827'];
+    const linesHigh = ['불이야!! X_X', '계단으로 대피! TㅁT', '2층 후문으로!!', '으아악!! >ㅁ<', '엘리베이터 금지!'];
+    const lines1F = ['불이야!! X_X', '1층 정문으로!!', '으아악 TㅁT', '빨리 대피해요!'];
+
+    const floorY = (f) => 5 + (f - 1) * 6; // standing Y on floor f (1..7)
+
+    for (let f = 1; f <= 7; f++) {
+      const count = f === 7 ? 3 : 5;
+      for (let i = 0; i < count; i++) {
+        const skinCol = pick(skins);
+        const hairCol = pick(hairs);
+        const shirtCol = pick(shirts);
+        const pantsCol = pick(pants);
+        const faceStyle = Math.floor(rand() * 3); // 0: X_X, 1: TㅁT, 2: >ㅁ<
+
+        const g = new THREE.Group();
+        const faceTex = this._makePanicFaceTexture(faceStyle, skinCol, hairCol);
+        const skinMat = new THREE.MeshLambertMaterial({ color: skinCol });
+        const hairMat = new THREE.MeshLambertMaterial({ color: hairCol });
+        const faceMat = new THREE.MeshLambertMaterial({ map: faceTex });
+        const shirtMat = new THREE.MeshLambertMaterial({ color: shirtCol });
+        const pantsMat = new THREE.MeshLambertMaterial({ color: pantsCol });
+
+        const head = new THREE.Mesh(
+          new THREE.BoxGeometry(0.46, 0.46, 0.46),
+          [hairMat, hairMat, hairMat, skinMat, faceMat, hairMat]
+        );
+        head.position.set(0, 1.48, 0);
+        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.58, 0.24), shirtMat);
+        torso.position.set(0, 0.96, 0);
+        const legL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.64, 0.18), pantsMat);
+        legL.position.set(-0.12, 0.34, 0);
+        const legR = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.64, 0.18), pantsMat);
+        legR.position.set(0.12, 0.34, 0);
+        const armL = new THREE.Group();
+        armL.position.set(-0.31, 1.18, 0);
+        const armLM = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.48, 0.15), shirtMat);
+        armLM.position.set(0, -0.22, 0);
+        armL.add(armLM);
+        const armR = new THREE.Group();
+        armR.position.set(0.31, 1.18, 0);
+        const armRM = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.48, 0.15), shirtMat);
+        armRM.position.set(0, -0.22, 0);
+        armR.add(armRM);
+
+        const bubble = makeBillboardSprite(
+          [pick(f === 1 ? lines1F : linesHigh)],
+          'rgba(127, 29, 29, 0.88)', '#f87171', '#fef08a', 1.55, 0.44
+        );
+        bubble.position.set(0, 2.08, 0);
+        bubble.raycast = () => {};
+        g.add(head, torso, legL, legR, armL, armR, bubble);
+
+        // Build exact architectural evacuation path!
+        const yStart = floorY(f);
+        const startX = f === 7 ? (-14 + rand() * 16) : (-14 + rand() * 28);
+        const startZ = f === 7 ? (0 + rand() * 6) : (-3 + rand() * 9);
+        const jitter = (rand() - 0.5) * 0.6;
+        const pts = [{ x: startX, y: yStart, z: startZ }];
+
+        if (f === 1) {
+          // 1F: run to hallway/stairwell corridor -> straight out 1F Main Entrance (-21, 5, -4) -> 1F Front Plaza!
+          pts.push({ x: -11 + jitter, y: 5, z: -3.5 + jitter * 0.5 });
+          pts.push({ x: -18, y: 5, z: -4.0 + jitter * 0.4 });
+          pts.push({ x: -22.5, y: 5, z: -4.0 + jitter * 0.4 });
+          pts.push({ x: -25.5 - rand() * 7.5, y: 5, z: -6.5 + rand() * 8.5 });
+        } else {
+          // 2F..7F: run to stairwell -> walk DOWN real 3D stairs to 2F -> exit 2F Rear Door (20.5, 11, -7.5) -> 2F Rear Yard!
+          if (f === 7) {
+            pts.push({ x: -8 + jitter * 0.4, y: yStart, z: -2.0 });
+            pts.push({ x: -10.5, y: yStart, z: -6.5 });
+          } else {
+            pts.push({ x: -11 + jitter * 0.4, y: yStart, z: -3.5 });
+            pts.push({ x: -11, y: yStart, z: -6.5 });
+          }
+          for (let cur = f; cur > 2; cur--) {
+            const yc = floorY(cur);
+            pts.push({ x: -10.5, y: yc, z: -8.5 });
+            pts.push({ x: -5.5,  y: yc - 3, z: -8.5 });
+            pts.push({ x: -5.5,  y: yc - 3, z: -6.5 });
+            pts.push({ x: -10.5, y: yc - 6, z: -6.5 });
+          }
+          // Arrived at 2F (y = 11): exit stairwell -> East corridor -> 2F Rear Exit -> Rear Parking Yard!
+          pts.push({ x: -11, y: 11, z: -3.5 + jitter * 0.4 });
+          pts.push({ x: 4,   y: 11, z: -3.5 + jitter * 0.4 });
+          pts.push({ x: 18,  y: 11, z: -3.5 + jitter * 0.4 });
+          pts.push({ x: 18.5, y: 11, z: -7.5 + jitter * 0.3 });
+          pts.push({ x: 22.0, y: 11, z: -7.5 + jitter * 0.3 });
+          pts.push({ x: 24.5 + rand() * 9.5, y: 11, z: -10.0 + rand() * 7.5 });
+        }
+
+        g.position.set(pts[0].x, pts[0].y, pts[0].z);
+        this.evacGroup.add(g);
+        this._evacuees.push({
+          group: g, legL, legR, armL, armR, bubble,
+          pts, idx: 1,
+          speed: 3.1 + rand() * 1.4,
+          delay: rand() * 2.2,
+          phase: rand() * 6.28,
+          done: false
+        });
+      }
+    }
+  }
+
+  stopFireDrill() {
+    while (this.evacGroup.children.length > 0) {
+      this.evacGroup.remove(this.evacGroup.children[0]);
+    }
+    this._evacuees = [];
+  }
+
+  _updateEvacuees(dt) {
+    if (this._evacuees.length === 0) return;
+    for (const ev of this._evacuees) {
+      if (ev.delay > 0) {
+        ev.delay -= dt;
+        ev.phase += dt * 10;
+        ev.armL.rotation.x = -2.4 + Math.sin(ev.phase) * 0.35;
+        ev.armR.rotation.x = -2.4 - Math.sin(ev.phase) * 0.35;
+        continue;
+      }
+      if (ev.done) {
+        ev.phase += dt * 3;
+        ev.legL.rotation.x *= 0.85;
+        ev.legR.rotation.x *= 0.85;
+        ev.armL.rotation.x = Math.sin(ev.phase) * 0.12;
+        ev.armR.rotation.x = -Math.sin(ev.phase) * 0.12;
+        continue;
+      }
+      const target = ev.pts[ev.idx];
+      if (!target) { ev.done = true; continue; }
+      const p = ev.group.position;
+      const dx = target.x - p.x;
+      const dy = target.y - p.y;
+      const dz = target.z - p.z;
+      const dist = Math.hypot(dx, dy, dz);
+      const step = ev.speed * dt;
+      if (dist <= step + 0.05) {
+        p.set(target.x, target.y, target.z);
+        ev.idx++;
+        if (ev.idx >= ev.pts.length) ev.done = true;
+      } else {
+        p.x += (dx / dist) * step;
+        p.y += (dy / dist) * step;
+        p.z += (dz / dist) * step;
+        if (Math.hypot(dx, dz) > 0.05) {
+          ev.group.rotation.y = Math.atan2(dx, dz);
+        }
+      }
+      // Panicked running legs + raised waving arms!
+      ev.phase += dt * 15;
+      ev.legL.rotation.x = Math.sin(ev.phase) * 0.72;
+      ev.legR.rotation.x = -Math.sin(ev.phase) * 0.72;
+      ev.armL.rotation.x = -2.55 + Math.sin(ev.phase * 1.3) * 0.42;
+      ev.armR.rotation.x = -2.55 - Math.sin(ev.phase * 1.3) * 0.42;
+    }
   }
 
   // ---- 3D Voxel Train & Multi-Car Consist Renderer (Classic Steam + Seoul Subway Lines!) ----

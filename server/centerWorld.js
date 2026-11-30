@@ -262,6 +262,8 @@ export function createCenterWorld() {
     // Call button (sleek blue wall button) & sign right outside elevator entrance on each floor
     set(bx(8), baseY + 2, bz(5), 'btn_blue', 2);
     addSign(bx(5), baseY + 2, bz(5), `🛗 엘리베이터 (${f + 1}F)\n문·버튼 우클릭: 호출\n탑승 후 [1~7]층 선택`);
+    // Wall-mounted red Indoor Fire Hydrant & Fire Alarm Button on EVERY floor (right-click to start Fire Drill!)
+    set(bx(9), baseY + 1, bz(6), 'fire_hydrant', 2);
 
     // -- 계단실 (dx = 9..18, dz = 1..5) --
     // Clear stairwell interior & cut ceiling void above stairs so player walks smoothly 1F->5F->Roof!
@@ -1226,6 +1228,7 @@ export function createCenterWorld() {
   setDoor(bx(7), ROOF_Y + 1, bz(4), 'door_iron_closed', 2);
   set(bx(5), ROOF_Y + 3, bz(2), 'lamp');
   set(bx(8), ROOF_Y + 2, bz(5), 'btn_blue', 2);
+  set(bx(9), ROOF_Y + 1, bz(5), 'fire_hydrant', 2);
   addSign(bx(5), ROOF_Y + 2, bz(5), '🛗 엘리베이터 (7F 옥상)\n문·버튼 우클릭: 호출\n탑승 후 [1~7]층 선택');
   setDoor(bx(13), ROOF_Y + 1, bz(8), 'door_glass_closed', 2);
   setDoor(bx(14), ROOF_Y + 1, bz(8), 'door_glass_closed', 2);

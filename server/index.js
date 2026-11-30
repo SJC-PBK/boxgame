@@ -408,6 +408,67 @@ function callCelesvilleElevator(targetFloor, callerNick, callerWs) {
   }, durationMs);
 }
 
+// Mock Fire Evacuation Drill state for Happiness Plus Center
+let centerFireDrill = { active: false, seed: 0, by: '', floor: 0, timer: null };
+
+function openCenterEvacuationDoors() {
+  const changes = [];
+  const openDoorPair = (x, y, z, openId, facing) => {
+    for (const dy of [0, 1]) {
+      if (centerWorld.inBounds(x, y + dy, z)) {
+        const cur = centerWorld.getBlock(x, y + dy, z);
+        if (cur && cur.startsWith('door_') && cur.endsWith('_closed')) {
+          centerWorld.setBlock(x, y + dy, z, openId);
+          changes.push({ x, y: y + dy, z, block: openId, facing });
+        }
+      }
+    }
+  };
+  // Open stairwell doors on 1F..6F (-11, 5+f*6, -5)
+  for (let f = 0; f < 6; f++) {
+    openDoorPair(-11, 5 + f * 6, -5, 'door_stone_open', 2);
+  }
+  // Open 2F rear exit doors (20, 11, -8..-7) & 1F main entrance doors (-21, 5, -5..-3)
+  openDoorPair(20, 11, -8, 'door_glass_open', 1);
+  openDoorPair(20, 11, -7, 'door_glass_open', 1);
+  for (const ez of [-5, -4, -3]) openDoorPair(-21, 5, ez, 'door_glass_open', 3);
+  if (changes.length > 0) broadcast({ type: 'blocks_batch', changes, by: 'FireDrill' }, null, 'center');
+}
+
+function startCenterFireDrill(by, floorNum = 0) {
+  if (centerFireDrill.timer) clearTimeout(centerFireDrill.timer);
+  centerFireDrill.active = true;
+  centerFireDrill.seed = Date.now();
+  centerFireDrill.by = by;
+  centerFireDrill.floor = floorNum;
+  openCenterEvacuationDoors();
+  broadcast({
+    type: 'fire_drill_state',
+    active: true,
+    seed: centerFireDrill.seed,
+    by,
+    floor: floorNum
+  }, null, 'center');
+  broadcast({
+    type: 'chat', system: true,
+    text: `🚨 [모의 화재 대피 훈련] ${by}님이 ${floorNum ? `${floorNum}층 ` : ''}소화전 비상벨을 눌렀습니다! 2~7층은 계단→2층 후문으로, 1층은 1층 정문으로 대피하세요!`
+  }, null, 'center');
+  centerFireDrill.timer = setTimeout(() => {
+    stopCenterFireDrill('자동 종료');
+  }, 95_000);
+}
+
+function stopCenterFireDrill(by = '') {
+  if (centerFireDrill.timer) { clearTimeout(centerFireDrill.timer); centerFireDrill.timer = null; }
+  if (!centerFireDrill.active) return;
+  centerFireDrill.active = false;
+  broadcast({ type: 'fire_drill_state', active: false, by }, null, 'center');
+  broadcast({
+    type: 'chat', system: true,
+    text: `✅ 모의 화재 대피 훈련이 종료되었습니다.${by ? ` (${by})` : ''}`
+  }, null, 'center');
+}
+
 // Shared in-game clock & weather
 const DAY_LENGTH_SEC = 360;
 let worldTime = 0.22;
@@ -1345,7 +1406,7 @@ wss.on('connection', (ws) => {
           slot.count -= 1;
           if (slot.count <= 0) player.bag[idx] = null;
         }
-        const needsFacing = blockId.startsWith('stairs_') || isDoorBlock || blockId.startsWith('furn_') || blockId.startsWith('btn_') || blockId.startsWith('rail_') || blockId === 'sign_fixed' || blockId === 'ladder' || blockId === 'npc_beacon';
+        const needsFacing = blockId.startsWith('stairs_') || isDoorBlock || blockId.startsWith('furn_') || blockId.startsWith('btn_') || blockId.startsWith('rail_') || blockId === 'sign_fixed' || blockId === 'ladder' || blockId === 'npc_beacon' || blockId === 'fire_hydrant';
         const facingVal = needsFacing ? (Number(msg.facing || 0) & 3) : undefined;
         const prevFacing0 = store.facings[`${x},${y},${z}`];
         store.setBlock(x, y, z, blockId, player.nickname);
@@ -2178,6 +2239,24 @@ wss.on('connection', (ws) => {
           store.setFacing(x, y, z, fDir);
         }
         broadcast({ type: 'block_update', x, y, z, block: next, facing: fDir, by: player.nickname }, null, player.world);
+        break;
+      }
+
+      case 'fire_hydrant_press': {
+        if (player.world !== 'center') return;
+        const y = Number(msg.y || 5);
+        const floorNum = Math.max(1, Math.min(7, Math.floor((y - 4) / 6) + 1));
+        if (centerFireDrill.active) {
+          stopCenterFireDrill(player.nickname);
+        } else {
+          startCenterFireDrill(player.nickname, floorNum);
+        }
+        break;
+      }
+
+      case 'fire_drill_stop': {
+        if (player.world !== 'center') return;
+        stopCenterFireDrill(player.nickname);
         break;
       }
 
@@ -3253,14 +3332,43 @@ wss.on('connection', (ws) => {
           }, null, player.world);
           return;
         }
+        if (text === '/화재훈련' || text === '/화재대피') {
+          if (player.world !== 'center') {
+            send(ws, { type: 'toast', level: 'warn', text: '🏢 행복플러스센터 구역에서만 모의 화재 대피 훈련을 실행할 수 있습니다.' });
+            return;
+          }
+          startCenterFireDrill(player.nickname, Math.max(1, Math.min(7, Math.floor((player.y - 4) / 6) + 1)));
+          return;
+        }
+        if (text === '/화재종료') {
+          if (player.world === 'center') stopCenterFireDrill(player.nickname);
+          return;
+        }
         if (text === '/행플복구') {
           if (!player.isAdmin) {
             send(ws, { type: 'toast', level: 'warn', text: '🔒 /행플복구 명령어는 /관리자 모드에서만 사용할 수 있습니다.' });
             return;
           }
           if (player.world === 'center') {
-            store.centerFurn = {};
-            store.saveNow('centerFurn');
+            const baselinePath = path.join(DATA_DIR, 'center_baseline.json');
+            if (fs.existsSync(baselinePath)) {
+              try {
+                const bl = JSON.parse(fs.readFileSync(baselinePath, 'utf8'));
+                store.centerFurn = bl.centerFurn || {};
+                store.saveNow('centerFurn');
+                if (bl.signOverrides) {
+                  store.signOverrides = { ...store.signOverrides, ...bl.signOverrides };
+                  store.saveNow('signOverrides');
+                }
+                if (bl.centerPylon) {
+                  store.centerPylon = bl.centerPylon;
+                  store.saveNow('centerPylon');
+                }
+              } catch {}
+            } else {
+              store.centerFurn = {};
+              store.saveNow('centerFurn');
+            }
             centerWorld = createCenterWorld();
             applyPersistedCenterState();
             broadcast({
@@ -3271,7 +3379,7 @@ wss.on('connection', (ws) => {
               centerPylon: store.centerPylon,
               centerNpcs: getNpcsForWorld('center')
             }, null, 'center');
-            send(ws, { type: 'toast', level: 'success', text: '🏢 행복플러스센터를 초기 상태로 복구했습니다!' });
+            send(ws, { type: 'toast', level: 'success', text: '🏢 행복플러스센터를 저장된 초기값으로 복구했습니다!' });
           } else if (player.world === 'sandbox') {
             const res = stampCenterIntoSandbox(store, SANDBOX_CENTER_ORIGIN);
             broadcast({

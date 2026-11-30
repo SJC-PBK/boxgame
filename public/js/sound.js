@@ -325,4 +325,81 @@ export class SoundEngine {
     this._noiseBurst(0.28, 1800, 1.4, 0.16, worldPos);
     this._tone('sawtooth', 190, 95, 0.22, 0.08, worldPos);
   }
+
+  // Mock Fire Drill Audio Sequence:
+  // 1) Plays ./audio/불이야.wav across the whole building
+  // 2) Then plays ./audio/화재안내음.wav (looping during drill)
+  // 3) Automatically falls back to Web Audio fire-alarm siren + Korean TTS if .wav files are not uploaded yet!
+  playFireDrillAudio() {
+    this.stopFireDrillAudio();
+    if (this.muted) return;
+    const baseDir = (() => {
+      const clean = window.location.pathname.replace(/\/+$/, '');
+      const seg = clean.split('/').pop() || '';
+      if (['world', 'hplus', 'job'].includes(seg)) {
+        const parent = clean.slice(0, clean.length - seg.length);
+        return parent.endsWith('/') ? parent : `${parent}/`;
+      }
+      return window.location.pathname.endsWith('/')
+        ? window.location.pathname
+        : window.location.pathname.replace(/\/[^/]*$/, '/');
+    })();
+
+    const startFallbackAlarm = () => {
+      const pulse = () => {
+        if (!this._fireDrillPlaying || this.muted) return;
+        this._tone('sawtooth', 880, 1320, 0.38, 0.14, null);
+        setTimeout(() => {
+          if (this._fireDrillPlaying && !this.muted) this._tone('sawtooth', 1320, 740, 0.38, 0.14, null);
+        }, 400);
+      };
+      pulse();
+      this._fireSirenTimer = setInterval(pulse, 1100);
+      try {
+        if ('speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance('불이야! 화재가 발생했습니다! 엘리베이터를 이용하지 마시고 계단을 통해 안전하게 대피해 주세요!');
+          u.lang = 'ko-KR';
+          u.rate = 1.08;
+          window.speechSynthesis.speak(u);
+        }
+      } catch {}
+    };
+
+    const playGuideAudio = () => {
+      if (!this._fireDrillPlaying) return;
+      const guide = new Audio(`${baseDir}audio/${encodeURIComponent('화재안내음.wav')}`);
+      guide.volume = Math.min(1, 0.85 * this.masterVolume);
+      guide.loop = true;
+      this._fireAudio2 = guide;
+      guide.addEventListener('error', () => {
+        if (this._fireDrillPlaying && !this._fireSirenTimer) startFallbackAlarm();
+      });
+      guide.play().catch(() => {
+        if (this._fireDrillPlaying && !this._fireSirenTimer) startFallbackAlarm();
+      });
+    };
+
+    this._fireDrillPlaying = true;
+    const shout = new Audio(`${baseDir}audio/${encodeURIComponent('불이야.wav')}`);
+    shout.volume = Math.min(1, 0.95 * this.masterVolume);
+    this._fireAudio1 = shout;
+    let nextTriggered = false;
+    const triggerNext = () => {
+      if (nextTriggered) return;
+      nextTriggered = true;
+      playGuideAudio();
+    };
+    shout.addEventListener('ended', triggerNext);
+    shout.addEventListener('error', triggerNext);
+    shout.play().catch(triggerNext);
+  }
+
+  stopFireDrillAudio() {
+    this._fireDrillPlaying = false;
+    if (this._fireAudio1) { try { this._fireAudio1.pause(); this._fireAudio1.src = ''; } catch {} this._fireAudio1 = null; }
+    if (this._fireAudio2) { try { this._fireAudio2.pause(); this._fireAudio2.src = ''; } catch {} this._fireAudio2 = null; }
+    if (this._fireSirenTimer) { clearInterval(this._fireSirenTimer); this._fireSirenTimer = null; }
+    try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch {}
+  }
 }

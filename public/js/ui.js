@@ -1075,7 +1075,7 @@ export class GameUI {
       가구: [
         'furn_office_desk', 'furn_office_chair', 'furn_white_table', 'furn_partition', 'furn_cabinet',
         'furn_potted_plant', 'furn_cafe_table', 'furn_sofa', 'furn_tv_screen', 'furn_ceiling_ac',
-        'furn_toilet_closed', 'furn_urinal', 'bed', 'chest', 'furnace'
+        'furn_toilet_closed', 'furn_urinal', 'fire_hydrant', 'bed', 'chest', 'furnace'
       ],
       버튼: [
         'btn_white', 'btn_red', 'btn_blue', 'btn_yellow', 'btn_green', 'btn_metal',
