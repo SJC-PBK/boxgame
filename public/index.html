@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Boxworld — 웹 3D 멀티플레이 블록 월드</title>
-  <link rel="stylesheet" href="./style.css?v=20261128k" />
+  <link rel="stylesheet" href="./style.css?v=20261130b" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -20,6 +20,7 @@
       <p class="subtitle">채굴·제작·농사·포털·스킨·건축을 함께 즐기는 웹 3D 블록 월드 (최대 20명)</p>
 
       <form id="login-form" autocomplete="off">
+        <div id="locked-world-banner" class="locked-world-banner hidden"></div>
         <div class="world-mode-grid">
           <button type="button" class="mode-card active" data-world="sandbox">
             <div class="mode-icon">🏗️</div>
@@ -838,6 +839,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/main.js?v=20261130a"></script>
+  <script type="module" src="./js/main.js?v=20261130b"></script>
 </body>
 </html>

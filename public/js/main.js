@@ -159,12 +159,35 @@ let lastTargetBlockStr = '';
 let lastTimeStr = '';
 let lastSentPose = '';
 
-function buildWsUrl() {
-  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  const baseDir = window.location.pathname.endsWith('/')
+const SLUG_TO_WORLD = { world: 'sandbox', hplus: 'center', job: 'job' };
+const WORLD_TO_SLUG = { sandbox: 'world', center: 'hplus', job: 'job' };
+const WORLD_BANNER_TEXT = {
+  sandbox: '🏗️ 자유 건축 월드',
+  center: '🏢 행복플러스센터',
+  job: '💼 직업 체험 마을 (바리스타 카페)'
+};
+
+function detectLockedWorldFromPath() {
+  const clean = window.location.pathname.replace(/\/+$/, '');
+  const seg = clean.split('/').pop() || '';
+  return SLUG_TO_WORLD[seg] || null;
+}
+
+function getAppBaseDir() {
+  const clean = window.location.pathname.replace(/\/+$/, '');
+  const seg = clean.split('/').pop() || '';
+  if (SLUG_TO_WORLD[seg]) {
+    const parent = clean.slice(0, clean.length - seg.length);
+    return parent.endsWith('/') ? parent : `${parent}/`;
+  }
+  return window.location.pathname.endsWith('/')
     ? window.location.pathname
     : window.location.pathname.replace(/\/[^/]*$/, '/');
-  return `${proto}//${window.location.host}${baseDir}ws`;
+}
+
+function buildWsUrl() {
+  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  return `${proto}//${window.location.host}${getAppBaseDir()}ws`;
 }
 
 function send(payload) {
@@ -620,8 +643,21 @@ document.getElementById('btn-train-retrieve')?.addEventListener('click', (e) => 
   send({ type: 'train_remove', trainId: tid });
 });
 
+const lockedLoginWorld = detectLockedWorldFromPath();
+if (lockedLoginWorld) {
+  selectedLoginWorld = lockedLoginWorld;
+  document.querySelector('.world-mode-grid')?.classList.add('hidden');
+  const banner = document.getElementById('locked-world-banner');
+  if (banner) {
+    banner.textContent = WORLD_BANNER_TEXT[lockedLoginWorld] || lockedLoginWorld;
+    banner.classList.remove('hidden');
+  }
+  document.title = `Boxworld — ${WORLD_BANNER_TEXT[lockedLoginWorld]?.replace(/^[^\s]+\s*/, '') || ''}`;
+}
+
 document.querySelectorAll('.mode-card').forEach((card) => {
   card.addEventListener('click', () => {
+    if (lockedLoginWorld) return;
     document.querySelectorAll('.mode-card').forEach(c => c.classList.remove('active'));
     card.classList.add('active');
     selectedLoginWorld = card.dataset.world || 'sandbox';
@@ -630,9 +666,16 @@ document.querySelectorAll('.mode-card').forEach((card) => {
 
 function connectAndJoin(nickname, adminPassword, errorEl) {
   errorEl.textContent = '서버에 연결 중...';
+  const targetWorld = lockedLoginWorld || selectedLoginWorld || 'sandbox';
+  const targetSlug = WORLD_TO_SLUG[targetWorld];
+  if (targetSlug && !lockedLoginWorld) {
+    try {
+      window.history.replaceState(null, '', `${getAppBaseDir()}${targetSlug}`);
+    } catch {}
+  }
   if (ws) { ws.close(); ws = null; }
   ws = new WebSocket(buildWsUrl());
-  ws.addEventListener('open', () => send({ type: 'join', nickname, adminPassword, world: selectedLoginWorld }));
+  ws.addEventListener('open', () => send({ type: 'join', nickname, adminPassword, world: targetWorld }));
   ws.addEventListener('message', (ev) => handleServerMessage(JSON.parse(ev.data)));
   ws.addEventListener('close', () => {
     if (joined) {

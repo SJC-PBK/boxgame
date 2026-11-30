@@ -422,6 +422,12 @@ router.use('/vendor/three', express.static(threeBuildDir, { maxAge: '7d' }));
 router.use('/shared', express.static(path.join(ROOT_DIR, 'shared'), { maxAge: '1d' }));
 router.use(express.static(path.join(ROOT_DIR, 'public')));
 
+// Dedicated World Routes: /world (자유 건축 월드), /hplus (행복플러스센터), /job (직업 체험 마을)
+for (const slug of ['world', 'hplus', 'job']) {
+  router.get(`/${slug}/`, (req, res) => res.redirect(302, req.originalUrl.replace(/\/+$/, '')));
+  router.get(`/${slug}`, (_req, res) => res.sendFile(path.join(ROOT_DIR, 'public', 'index.html')));
+}
+
 router.get('/api/health', (_req, res) => {
   res.json({
     status: 'ok',
