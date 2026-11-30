@@ -1216,7 +1216,7 @@ export class WorldExtras {
     const floorY = (f) => 5 + (f - 1) * 6; // standing Y on floor f (1..7)
 
     for (let f = 1; f <= 7; f++) {
-      const count = f === 7 ? 3 : 5;
+      const count = f === 7 ? 5 : 8;
       for (let i = 0; i < count; i++) {
         const skinCol = pick(skins);
         const hairCol = pick(hairs);
@@ -1305,8 +1305,8 @@ export class WorldExtras {
         this._evacuees.push({
           group: g, legL, legR, armL, armR, bubble,
           pts, idx: 1,
-          speed: 3.1 + rand() * 1.4,
-          delay: rand() * 2.2,
+          speed: 2.6 + rand() * 1.2,
+          delay: (i < Math.ceil(count / 2)) ? (rand() * 2.0) : (5.0 + rand() * 7.5),
           phase: rand() * 6.28,
           done: false
         });

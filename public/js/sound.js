@@ -366,10 +366,15 @@ export class SoundEngine {
       } catch {}
     };
 
+    const safeVol = (scale) => {
+      const base = Number.isFinite(this.volume) ? this.volume : 1.0;
+      return Math.max(0, Math.min(1, scale * base));
+    };
+
     const playGuideAudio = () => {
       if (!this._fireDrillPlaying) return;
       const guide = new Audio(`${baseDir}audio/${encodeURIComponent('화재안내음.wav')}`);
-      guide.volume = Math.min(1, 0.85 * this.masterVolume);
+      guide.volume = safeVol(0.85);
       guide.loop = true;
       this._fireAudio2 = guide;
       guide.addEventListener('error', () => {
@@ -382,7 +387,7 @@ export class SoundEngine {
 
     this._fireDrillPlaying = true;
     const shout = new Audio(`${baseDir}audio/${encodeURIComponent('불이야.wav')}`);
-    shout.volume = Math.min(1, 0.95 * this.masterVolume);
+    shout.volume = safeVol(0.95);
     this._fireAudio1 = shout;
     let nextTriggered = false;
     const triggerNext = () => {

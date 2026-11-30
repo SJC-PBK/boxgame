@@ -6,9 +6,9 @@ import { FirstPersonHand } from './heldItem.js';
 import { BlueprintProjector } from './blueprint.js';
 import { RegionVisualizer } from './regions.js';
 import { SkySystem } from './sky.js';
-import { SoundEngine } from './sound.js?v=20261130c';
+import { SoundEngine } from './sound.js?v=20261130d';
 import { AnimalRenderer } from './animals.js';
-import { WorldExtras } from './worldExtras.js?v=20261130c';
+import { WorldExtras } from './worldExtras.js?v=20261130d';
 import { TouchControls } from './touchControls.js?v=20261128b';
 import { GameUI } from './ui.js?v=20261130a';
 import { getBiomeAt, getBiomeLabel } from '../shared/terrainGen.js';
@@ -960,14 +960,14 @@ function handleServerMessage(msg) {
 
     case 'fire_drill_state':
       if (msg.active) {
-        sound.playFireDrillAudio();
         worldExtras.startFireDrill(msg.seed || Date.now());
         document.getElementById('fire-drill-banner')?.classList.remove('hidden');
         ui.toast('🚨 불이야!! 모의 화재 대피 훈련 시작! 계단을 통해 신속히 대피하세요!', 'error');
+        try { sound.playFireDrillAudio(); } catch (err) { console.warn('[FireDrillAudio]', err); }
       } else {
-        sound.stopFireDrillAudio();
         worldExtras.stopFireDrill();
         document.getElementById('fire-drill-banner')?.classList.add('hidden');
+        try { sound.stopFireDrillAudio(); } catch {}
         ui.toast('✅ 모의 화재 대피 훈련이 종료되었습니다.', 'success');
       }
       break;
