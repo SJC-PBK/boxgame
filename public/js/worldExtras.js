@@ -814,14 +814,14 @@ export class WorldExtras {
     const cx = (cfg.minX + cfg.maxX) * 0.5;
     const cz = (cfg.minZ + cfg.maxZ) * 0.5;
 
-    // Brushed metal cab floor (top surface flush at local y = 1.0!)
-    const floorMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.45, roughness: 0.35 });
+    // Bright brushed silver cab floor (MeshLambertMaterial so it NEVER turns pitch-black in enclosed shafts!)
+    const floorMat = new THREE.MeshLambertMaterial({ color: 0xcbd5e1 });
     const floorMesh = new THREE.Mesh(new THREE.BoxGeometry(w - 0.04, 0.24, d - 0.04), floorMat);
     floorMesh.position.set(cx, 0.88, cz);
     g.add(floorMesh);
 
-    const trimMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5, roughness: 0.4 });
-    const panelMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.55, roughness: 0.25 });
+    const trimMat = new THREE.MeshLambertMaterial({ color: 0x475569 });
+    const panelMat = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
     const ledMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
     // Place backPanel & LED bar strictly on the wall OPPOSITE doorFacing (0=N, 1=E, 2=S, 3=W) so it NEVER blocks the doorway!
     const df = cfg.doorFacing !== undefined ? (cfg.doorFacing & 3) : 2;

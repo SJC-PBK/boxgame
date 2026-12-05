@@ -1315,3 +1315,98 @@ export function applyCelesvilleElevatorAnd3FUpdate(store) {
   store.saveNow('signs');
   return placed;
 }
+
+// Align Woojin Celesville 4F..10F + Rooftop exterior to match the rotated 3F footprint (X=40..76, Z=32..57)
+// STRICTLY preserves 100% of 1F..3F interior (Y=36..50 inside X=48..72 / 3F rooms untouched!)
+export function alignCelesvilleExteriorTo3F(store) {
+  let placed = 0;
+  const set = (x, y, z, id, facing = undefined) => {
+    if (!store.inBounds(x, y, z)) return;
+    store.setBlock(x, y, z, id, 'CelesvilleExterior');
+    if (facing !== undefined) store.setFacing(x, y, z, facing & 3);
+    placed++;
+  };
+  const fill = (x1, y1, z1, x2, y2, z2, id, facing = undefined) => {
+    const minx = Math.min(x1, x2), maxx = Math.max(x1, x2);
+    const miny = Math.min(y1, y2), maxy = Math.max(y1, y2);
+    const minz = Math.min(z1, z2), maxz = Math.max(z1, z2);
+    for (let y = miny; y <= maxy; y++) {
+      for (let x = minx; x <= maxx; x++) {
+        for (let z = minz; z <= maxz; z++) {
+          set(x, y, z, id, facing);
+        }
+      }
+    }
+  };
+
+  // 1. Clear old misaligned 4F..10F & Rooftop (Y = 51..92 ONLY — NEVER touches 1F..3F Y=36..50!)
+  fill(39, 51, 27, 77, 92, 63, null);
+
+  // 2. Rebuild 4F..10F (7 floors, Y = 51..85) matching 3F's exact X=40..76, Z=32..57 footprint!
+  const MIN_X = 40, MAX_X = 76, MIN_Z = 32, MAX_Z = 57, FH = 5;
+  for (let floorNum = 4; floorNum <= 10; floorNum++) {
+    const y0 = 36 + (floorNum - 1) * FH; // 51, 56, 61, 66, 71, 76, 81
+    // Floor slab
+    fill(MIN_X, y0, MIN_Z, MAX_X, y0, MAX_Z, 'wool_white');
+    // Exterior walls
+    fill(MIN_X, y0 + 1, MIN_Z, MAX_X, y0 + 4, MIN_Z, 'wool_white');
+    fill(MIN_X, y0 + 1, MAX_Z, MAX_X, y0 + 4, MAX_Z, 'wool_white');
+    fill(MIN_X, y0 + 1, MIN_Z, MIN_X, y0 + 4, MAX_Z, 'wool_white');
+    fill(MAX_X, y0 + 1, MIN_Z, MAX_X, y0 + 4, MAX_Z, 'wool_white');
+
+    // Signature vertical gold/yellow & warm wood accent stripes on North & South facades
+    for (let dy = 1; dy <= 4; dy++) {
+      for (const sx of [48, 68]) {
+        set(sx, y0 + dy, MIN_Z, 'wool_yellow');
+        set(sx, y0 + dy, MAX_Z, 'wool_yellow');
+      }
+      for (const sx of [56, 60]) {
+        set(sx, y0 + dy, MIN_Z, 'planks');
+        set(sx, y0 + dy, MAX_Z, 'planks');
+      }
+    }
+    // Panoramic residential windows on all 4 facades
+    fill(MIN_X, y0 + 2, 35, MIN_X, y0 + 3, 54, 'glass');
+    fill(MAX_X, y0 + 2, 35, MAX_X, y0 + 3, 54, 'glass');
+    fill(43, y0 + 2, MIN_Z, 46, y0 + 3, MIN_Z, 'glass');
+    fill(50, y0 + 2, MIN_Z, 54, y0 + 3, MIN_Z, 'glass');
+    fill(62, y0 + 2, MIN_Z, 66, y0 + 3, MIN_Z, 'glass');
+    fill(70, y0 + 2, MIN_Z, 73, y0 + 3, MIN_Z, 'glass');
+    fill(43, y0 + 2, MAX_Z, 46, y0 + 3, MAX_Z, 'glass');
+    fill(50, y0 + 2, MAX_Z, 54, y0 + 3, MAX_Z, 'glass');
+    fill(62, y0 + 2, MAX_Z, 66, y0 + 3, MAX_Z, 'glass');
+    fill(70, y0 + 2, MAX_Z, 73, y0 + 3, MAX_Z, 'glass');
+
+    // Simple interior ceiling lights (open empty floors 4F..10F)
+    set(48, y0 + 4, 44, 'lamp');
+    set(58, y0 + 4, 44, 'lamp');
+    set(68, y0 + 4, 44, 'lamp');
+  }
+
+  // 3. Clean Rooftop Deck (Y = 86) aligned to X=40..76, Z=32..57
+  const roofY = 86;
+  fill(MIN_X, roofY, MIN_Z, MAX_X, roofY, MAX_Z, 'stone');
+  fill(MIN_X, roofY + 1, MIN_Z, MAX_X, roofY + 2, MIN_Z, 'wool_white');
+  fill(MIN_X, roofY + 1, MAX_Z, MAX_X, roofY + 2, MAX_Z, 'wool_white');
+  fill(MIN_X, roofY + 1, MIN_Z, MIN_X, roofY + 2, MAX_Z, 'wool_white');
+  fill(MAX_X, roofY + 1, MIN_Z, MAX_X, roofY + 2, MAX_Z, 'wool_white');
+  for (const lx of [46, 58, 70]) {
+    set(lx, roofY + 1, 36, 'lamp');
+    set(lx, roofY + 1, 53, 'lamp');
+  }
+
+  // 4. Clean modern Piloti support columns strictly OUTSIDE 1F..2F (X=40 & X=76, Y=36..45) supporting 3F overhang!
+  for (const px of [40, 76]) {
+    for (const pz of [32, 40, 48, 57]) {
+      fill(px, 35, pz, px, 45, pz, 'stone');
+    }
+  }
+
+  // 5. Ensure 1F & 3F elevator call buttons at (56, 38, 46) & (56, 48, 46) face North (0) flush on shaft wall Z=47!
+  set(56, 38, 46, 'btn_blue', 0);
+  set(56, 48, 46, 'btn_blue', 0);
+
+  store.saveNow('world');
+  store.saveNow('facings');
+  return placed;
+}
