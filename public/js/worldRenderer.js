@@ -119,6 +119,7 @@ export class WorldRenderer {
     ].filter(Boolean));
     this.stealthBeaconNum = this.idToNum['stealth_beacon'] || -1;
     this.npcBeaconNum = this.idToNum['npc_beacon'] || -1;
+    this.warpBeaconNum = this.idToNum['warp_beacon'] || -1;
     this.invisibleBlockNum = this.idToNum['invisible_block'] || -1;
     this.showAdminBlocks = false;
 
@@ -807,10 +808,15 @@ export class WorldRenderer {
             ? cData[this._chunkLocalIdx(x - baseX, y, z - baseZ)]
             : this.grid[this.flatIndex(x, y, z)];
           if (num === 0) continue;
-          if ((num === this.stealthBeaconNum || num === this.npcBeaconNum) && !this.showAdminBlocks) continue;
+          if ((num === this.stealthBeaconNum || num === this.npcBeaconNum || num === this.warpBeaconNum) && !this.showAdminBlocks) continue;
           if (num === this.invisibleBlockNum) continue;
           const blockId = this.numToId[num];
           if (!blockId) continue;
+
+          if (num === this.warpBeaconNum) {
+            pushSubBox('warp_beacon', x, y, z, 0.10, 0.02, 0.10, 0.90, 0.22, 0.90, 0.35, 0.85, 1.0, 0);
+            continue;
+          }
 
           if (num === this.npcBeaconNum) {
             const fDir = this.facings.get(`${x},${y},${z}`) || 0;
@@ -1469,7 +1475,7 @@ export class WorldRenderer {
 
     while (dist <= maxDist) {
       const num = this.getNum(x, y, z);
-      if (num !== 0 && (includeWater || num !== waterNum) && !((num === this.stealthBeaconNum || num === this.npcBeaconNum) && !this.showAdminBlocks)) {
+      if (num !== 0 && (includeWater || num !== waterNum) && !((num === this.stealthBeaconNum || num === this.npcBeaconNum || num === this.warpBeaconNum) && !this.showAdminBlocks)) {
         return { x, y, z, block: this.numToId[num], placeX: x + nx, placeY: y + ny, placeZ: z + nz };
       }
       if (tMaxX < tMaxY && tMaxX < tMaxZ) {

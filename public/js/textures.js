@@ -940,6 +940,22 @@ function drawBlockFace(blockId, face) {
         ctx.fillRect(6, 6, 4, 4);
         break;
       }
+      case 'warp_beacon': {
+        // Glowing cyan-gold Admin Warp Beacon pad!
+        ctx.fillStyle = '#0c4a6e';
+        ctx.fillRect(0, 0, 16, 16);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(1, 1, 14, 14);
+        ctx.fillStyle = '#0284c7';
+        ctx.fillRect(3, 3, 10, 10);
+        // Gold compass star in center
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(7, 2, 2, 12);
+        ctx.fillRect(2, 7, 12, 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(6, 6, 4, 4);
+        break;
+      }
       case 'npc_beacon': {
         if (face === 'top') {
           // Crisp emerald pad with bold bright-yellow forward arrow pointing North (-Z, y=0)

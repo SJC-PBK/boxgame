@@ -261,7 +261,8 @@ export function stampSubwaySystem(store) {
 
     // --- 2D. Ground Plaza (Y=36) & Entrance Canopy + Ground <-> B1 Stairs & Escalators ---
     // Level a clean ground plaza around entrance & elevator (X = cx-12..cx+8, Z = -83..-60, Y = 36)
-    fill(cx - 12, SUBWAY_SURF_Y - 2, -83, cx + 8, SUBWAY_SURF_Y, -60, 'stone');
+    // Keep Y=35..36 solid slab (never overwrite B1 interior Y=30..34!)
+    fill(cx - 12, SUBWAY_SURF_Y - 1, -83, cx + 8, SUBWAY_SURF_Y, -60, 'stone');
     fill(cx - 12, SUBWAY_SURF_Y + 1, -83, cx + 8, SUBWAY_SURF_Y + 6, -60, null);
     // Decorative sidewalk pattern on ground plaza
     for (let x = cx - 11; x <= cx + 7; x++) {
@@ -269,30 +270,32 @@ export function stampSubwaySystem(store) {
         set(x, SUBWAY_SURF_Y, z, (x + z) % 2 === 0 ? 'cobble' : 'stone');
       }
     }
-    // Steps around perimeter to connect smoothly to surrounding terrain (Y=33..36)
+    // Skirt around outer plaza perimeter (South of B1 only, Z=-69..-59) to blend smoothly with terrain
     for (let y = SUBWAY_SURF_Y - 3; y < SUBWAY_SURF_Y; y++) {
-      fill(cx - 13, y, -84, cx + 9, y, -59, 'dirt');
+      fill(cx - 13, y, -69, cx + 9, y, -59, 'dirt');
     }
 
     // Ground -> B1 Stairs & Escalators (7 steps descending North -Z from Z=-65 Y=36 down to Z=-71 Y=30, landing at Z=-72 Y=29)
     // Facing 2 (+Z South): high side is South, low side is North!
-    fill(cx - 2, SUBWAY_B1_Y + 1, -72, cx + 2, SUBWAY_SURF_Y + 4, -64, null);
+    // Solid stone side walls on X=cx-2 & X=cx+2 + solid threshold at Z=-64 so ZERO pit gaps exist!
+    fill(cx - 2, SUBWAY_B1_Y, -72, cx - 2, SUBWAY_SURF_Y, -64, 'stone');
+    fill(cx + 2, SUBWAY_B1_Y, -72, cx + 2, SUBWAY_SURF_Y, -64, 'stone');
+    fill(cx - 1, SUBWAY_SURF_Y - 1, -64, cx + 1, SUBWAY_SURF_Y, -64, 'stone');
+    fill(cx - 1, SUBWAY_SURF_Y + 1, -64, cx + 1, SUBWAY_SURF_Y + 3, -64, null);
+    // Landing doorway headroom at Z=-72 (Y=30..34)
+    fill(cx - 1, SUBWAY_B1_Y + 1, -72, cx + 1, SUBWAY_SURF_Y, -72, null);
     for (let s = 0; s < 7; s++) {
-      const sz = -65 - s;        // -65..-71
+      const sz = -65 - s;           // -65..-71
       const sy = SUBWAY_SURF_Y - s; // 36..30
-      for (let hy = sy + 1; hy <= sy + 4; hy++) {
-        set(cx - 1, hy, sz, null);
-        set(cx,     hy, sz, null);
-        set(cx + 1, hy, sz, null);
+      // Solid support all the way down to B1 floor under each step
+      if (sy - 1 >= SUBWAY_B1_Y) {
+        fill(cx - 1, SUBWAY_B1_Y, sz, cx + 1, sy - 1, sz, 'stone');
       }
+      // Clear full headroom above each step
+      fill(cx - 1, sy + 1, sz, cx + 1, SUBWAY_SURF_Y + 3, sz, null);
       set(cx - 1, sy, sz, 'stairs_stone', 2);   // Regular stairs
       set(cx,     sy, sz, 'escalator_down', 2); // Down Escalator (Ground -> B1)
       set(cx + 1, sy, sz, 'escalator_up', 2);   // Up Escalator (B1 -> Ground)
-      if (sy - 1 > SUBWAY_B1_Y) {
-        set(cx - 1, sy - 1, sz, 'stone');
-        set(cx,     sy - 1, sz, 'stone');
-        set(cx + 1, sy - 1, sz, 'stone');
-      }
     }
 
     // Sleek Seoul Metro Glass Entrance Canopy over Z = -72..-64, X = cx-2..cx+2

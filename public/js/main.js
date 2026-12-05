@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three/three.module.min.js';
-import { TextureLibrary } from './textures.js?v=20261205a';
-import { WorldRenderer } from './worldRenderer.js?v=20261205a';
+import { TextureLibrary } from './textures.js?v=20261205e';
+import { WorldRenderer } from './worldRenderer.js?v=20261205e';
 import { RemotePlayers, createAvatarRig, applySkinToRig, setRigHeldItem } from './players.js';
 import { FirstPersonHand } from './heldItem.js';
 import { BlueprintProjector } from './blueprint.js';
@@ -10,7 +10,7 @@ import { SoundEngine } from './sound.js?v=20261205a';
 import { AnimalRenderer } from './animals.js';
 import { WorldExtras } from './worldExtras.js?v=20261205d';
 import { TouchControls } from './touchControls.js?v=20261128b';
-import { GameUI } from './ui.js?v=20261205c';
+import { GameUI } from './ui.js?v=20261205e';
 import { getBiomeAt, getBiomeLabel } from '../shared/terrainGen.js';
 
 // Global contextmenu suppression (fixes right-click browser menu when opening chests/furnaces!)
@@ -111,6 +111,7 @@ let lastDragX = 0;
 let lastDragY = 0;
 let currentSigns = {};
 let currentPortals = {};
+let currentWarpBeacons = {};
 let lastJumpPadTime = 0;
 let projector = null;
 let regionVis = new RegionVisualizer(scene);
@@ -646,8 +647,10 @@ const ui = new GameUI({
   getMinimapData: () => ({
     worldRenderer,
     playerPos,
+    playerYaw: yaw,
     remotes: remotePlayers.list(),
-    portals: currentPortals
+    portals: currentPortals,
+    warpBeacons: currentWarpBeacons
   }),
   onModalChange: (open) => {
     if (open) { isLeftDown = false; resetMining(); }
@@ -911,6 +914,7 @@ function handleServerMessage(msg) {
       if (msg.worldWeather) sky.setWeather(msg.worldWeather);
       currentSigns = msg.signs || {};
       currentPortals = msg.portals || {};
+      currentWarpBeacons = msg.warpBeacons || {};
       worldExtras.syncSigns(currentSigns);
       worldExtras.syncPortals(currentPortals);
       worldExtras.syncBeacons(msg.beacons || {});
@@ -1180,6 +1184,22 @@ function handleServerMessage(msg) {
     case 'npcs_update':
       worldExtras.syncCenterNpcs(msg.centerNpcs || []);
       break;
+
+    case 'warp_beacons_update':
+      currentWarpBeacons = msg.warpBeacons || {};
+      if (ui.mapPopupOpen) ui.renderMinimap();
+      break;
+
+    case 'warp_beacon_rename_open': {
+      const b = msg.beacon;
+      if (!b) break;
+      if (document.pointerLockElement) document.exitPointerLock();
+      const nextName = window.prompt('🧭 워프 비컨 이름을 입력하세요 (지도 [M] 빠른 워프에 표시됩니다):', b.name || '');
+      if (nextName && nextName.trim()) {
+        send({ type: 'warp_beacon_rename', x: b.x, y: b.y, z: b.z, name: nextName.trim() });
+      }
+      break;
+    }
 
     case 'npc_edit_open':
       if (document.pointerLockElement) document.exitPointerLock();
@@ -1576,6 +1596,18 @@ function handleRightClickOrInteract(interactOnly = false) {
     if (currentHit.block === 'fuse') {
       fpHand?.triggerSwing();
       send({ type: 'fuse_ignite', x: currentHit.x, y: currentHit.y, z: currentHit.z });
+      return;
+    }
+    if (currentHit.block === 'warp_beacon') {
+      if (ui.isAdmin) {
+        if (document.pointerLockElement) document.exitPointerLock();
+        const k = `${currentHit.x},${currentHit.y},${currentHit.z}`;
+        const curName = currentWarpBeacons[k]?.name || '🧭 워프 지점';
+        const nextName = window.prompt('🧭 워프 비컨 이름을 변경하세요:', curName);
+        if (nextName && nextName.trim()) {
+          send({ type: 'warp_beacon_rename', x: currentHit.x, y: currentHit.y, z: currentHit.z, name: nextName.trim() });
+        }
+      }
       return;
     }
     if (currentHit.block === 'npc_beacon') {

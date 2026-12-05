@@ -145,7 +145,8 @@ export const BLOCKS = {
   psd_closed:        { numId: 114,id: 'psd_closed',        name: '🚪 스크린도어 (닫힘)',   transparent: true,  solid: true,  hardness: 1.0,  preferredTool: 'pickaxe', minTier: 0, drop: 'psd_closed',         sound: 'glass', stackable: 32, category: '기차' },
   psd_open:          { numId: 115,id: 'psd_open',          name: '🚪 스크린도어 (열림)',   transparent: true,  solid: false, hardness: 1.0,  preferredTool: 'pickaxe', minTier: 0, drop: 'psd_closed',         sound: 'glass', stackable: 32, category: '기차' },
   escalator_up:      { numId: 116,id: 'escalator_up',      name: '🔼 상행 에스컬레이터',   transparent: true,  solid: true,  hardness: 0.8,  preferredTool: 'pickaxe', minTier: 0, drop: 'escalator_up',       sound: 'stone', stackable: 32, category: '기차' },
-  escalator_down:    { numId: 117,id: 'escalator_down',    name: '🔽 하행 에스컬레이터',   transparent: true,  solid: true,  hardness: 0.8,  preferredTool: 'pickaxe', minTier: 0, drop: 'escalator_down',     sound: 'stone', stackable: 32, category: '기차' }
+  escalator_down:    { numId: 117,id: 'escalator_down',    name: '🔽 하행 에스컬레이터',   transparent: true,  solid: true,  hardness: 0.8,  preferredTool: 'pickaxe', minTier: 0, drop: 'escalator_down',     sound: 'stone', stackable: 32, category: '기차' },
+  warp_beacon:       { numId: 118,id: 'warp_beacon',       name: '🧭 워프 비컨 (관리자)', transparent: true,  solid: false, hardness: 0.3,  preferredTool: null,      minTier: 0, drop: 'warp_beacon',        sound: 'glass', stackable: 64, category: '관리자' }
 };
 
 export const RAIL_IDS = [

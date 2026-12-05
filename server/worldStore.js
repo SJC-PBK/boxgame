@@ -81,6 +81,7 @@ export class WorldStore {
       centerNpcs: path.join(this.dataDir, 'center_npcs.json'),
       portals: path.join(this.dataDir, 'portals.json'),
       beacons: path.join(this.dataDir, 'beacons.json'),
+      warpBeacons: path.join(this.dataDir, 'warp_beacons.json'),
       facings: path.join(this.dataDir, 'facings.json'),
       regions: path.join(this.dataDir, 'regions.json'),
       blueprints: path.join(this.dataDir, 'blueprints.json'),
@@ -114,6 +115,7 @@ export class WorldStore {
     ];
     this.portals = {};
     this.beacons = {};
+    this.warpBeacons = {};
     this.facings = {};
     this.regions = [];
     this.blueprints = [];
@@ -162,6 +164,7 @@ export class WorldStore {
       else if (kind === 'centerNpcs') this._writeJsonAtomic(this.files.centerNpcs, this.centerNpcs);
       else if (kind === 'portals') this._writeJsonAtomic(this.files.portals, this.portals);
       else if (kind === 'beacons') this._writeJsonAtomic(this.files.beacons, this.beacons);
+      else if (kind === 'warpBeacons') this._writeJsonAtomic(this.files.warpBeacons, this.warpBeacons);
       else if (kind === 'facings') this._writeJsonAtomic(this.files.facings, this.facings);
       else if (kind === 'regions') this._writeJsonAtomic(this.files.regions, this.regions);
       else if (kind === 'blueprints') this._writeJsonAtomic(this.files.blueprints, this.blueprints);
@@ -197,6 +200,8 @@ export class WorldStore {
     if (Array.isArray(savedNpcs) && savedNpcs.length > 0) this.centerNpcs = savedNpcs;
     const savedPortals = this._readJson(this.files.portals);
     const savedBeacons = this._readJson(this.files.beacons);
+    const savedWarpBeacons = this._readJson(this.files.warpBeacons);
+    this.warpBeacons = (savedWarpBeacons && typeof savedWarpBeacons === 'object') ? savedWarpBeacons : {};
     const savedFacings = this._readJson(this.files.facings);
     const savedRegions = this._readJson(this.files.regions);
     const savedBlueprints = this._readJson(this.files.blueprints);
@@ -308,6 +313,22 @@ export class WorldStore {
     const k = keyOf(x, y, z);
     if (this.deltas.has(k)) return this.deltas.get(k);
     return getBaseBlock(x, y, z);
+  }
+
+  setWarpBeacon(x, y, z, name, author = '관리자') {
+    const k = keyOf(x, y, z);
+    const cleanName = String(name || '워프 지점').trim().slice(0, 24) || '워프 지점';
+    this.warpBeacons[k] = { x, y, z, name: cleanName, author };
+    this.saveNow('warpBeacons');
+    return this.warpBeacons[k];
+  }
+
+  removeWarpBeacon(x, y, z) {
+    const k = keyOf(x, y, z);
+    if (!this.warpBeacons[k]) return false;
+    delete this.warpBeacons[k];
+    this.saveNow('warpBeacons');
+    return true;
   }
 
   findProtectingRegion(x, y, z) {

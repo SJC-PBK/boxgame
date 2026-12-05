@@ -117,7 +117,18 @@ const SANDBOX_CENTER_PYLON = getSandboxCenterPylon(store);
 
 // Auto-stamp Happiness Plus Center clone (-75, 34, 94) and 5F Semi-Basement Villa (-78, 36, -45) into Sandbox once
 // Bump version marker when layout changes so live server re-stamps automatically on restart!
-const SANDBOX_BUILD_VERSION = 'v8-police-fire-helipads';
+const DEFAULT_WARP_BEACONS = [
+  { x: 0,   y: 37, z: 0,   name: '🏛️ 중앙 광장' },
+  { x: 57,  y: 37, z: 23,  name: '🏢 우진셀레스빌' },
+  { x: -71, y: 37, z: -45, name: '🏠 삼성시티빌' },
+  { x: -50, y: 35, z: 94,  name: '🏫 행복플러스센터' },
+  { x: 110, y: 37, z: -61, name: '🚇 1역 초원중앙역' },
+  { x: 195, y: 37, z: -61, name: '🚇 2역 설원파크역' },
+  { x: 121, y: 39, z: 115, name: '🚓 행복경찰서' },
+  { x: 188, y: 39, z: 115, name: '🚒 행복소방서' }
+];
+
+const SANDBOX_BUILD_VERSION = 'v9-subway-fix-warp-beacons';
 if (store.config.sandboxBuildVersion !== SANDBOX_BUILD_VERSION) {
   if (!store.config.sandboxBuildVersion) {
     const resC = stampCenterIntoSandbox(store, SANDBOX_CENTER_ORIGIN);
@@ -126,16 +137,23 @@ if (store.config.sandboxBuildVersion !== SANDBOX_BUILD_VERSION) {
     console.log(`[SandboxBuilds] Stamped 5F Semi-Basement Villa: ${resV.placed} blocks.`);
     stampSampleTrainLoop(store, trains);
   }
-  if (store.config.sandboxBuildVersion !== 'v6-celesville-mirror-elev' && store.config.sandboxBuildVersion !== 'v7-seoul-subway-2stations') {
+  if (!['v6-celesville-mirror-elev', 'v7-seoul-subway-2stations', 'v8-police-fire-helipads'].includes(store.config.sandboxBuildVersion)) {
     const resApt = stampCelesvilleIntoSandbox(store, SANDBOX_CELESVILLE_ORIGIN);
     console.log(`[SandboxBuilds] Stamped 10F Woojin Celesville Apt at (${SANDBOX_CELESVILLE_ORIGIN.x}, ${SANDBOX_CELESVILLE_ORIGIN.y}, ${SANDBOX_CELESVILLE_ORIGIN.z}): ${resApt.placed} blocks.`);
   }
-  if (store.config.sandboxBuildVersion !== 'v7-seoul-subway-2stations') {
-    const subCount = stampSubwaySystem(store);
-    console.log(`[SubwaySystem] Stamped 2 underground Seoul Metro stations, twin tunnels & depot: ${subCount} blocks.`);
+  // Re-stamp Subway System (fixes ground entrance pit beside escalators!)
+  const subCount = stampSubwaySystem(store);
+  console.log(`[SubwaySystem] Re-stamped 2 underground Seoul Metro stations (entrance pit fixed): ${subCount} blocks.`);
+  if (store.config.sandboxBuildVersion !== 'v8-police-fire-helipads') {
+    const emgCount = stampEmergencyBuildings(store);
+    console.log(`[EmergencyBuildings] Stamped 3F Police Station & 3F Fire Station with garages, vehicles & helipads: ${emgCount} blocks.`);
   }
-  const emgCount = stampEmergencyBuildings(store);
-  console.log(`[EmergencyBuildings] Stamped 3F Police Station & 3F Fire Station with garages, vehicles & helipads: ${emgCount} blocks.`);
+  // Install invisible admin-only Warp Beacons at all major landmarks!
+  for (const wb of DEFAULT_WARP_BEACONS) {
+    store.setBlock(wb.x, wb.y, wb.z, 'warp_beacon', 'System');
+    store.setWarpBeacon(wb.x, wb.y, wb.z, wb.name, 'System');
+  }
+  console.log(`[WarpBeacons] Installed ${DEFAULT_WARP_BEACONS.length} landmark warp beacons.`);
   store.config.sandboxBuildVersion = SANDBOX_BUILD_VERSION;
   store.saveNow('config');
 }
@@ -1218,6 +1236,7 @@ wss.on('connection', (ws) => {
         signs: worldMode === 'job' ? jobWorld.signs : (worldMode === 'center' ? centerWorld.signs : store.signs),
         portals: isStaticZone ? {} : store.portals,
         beacons: isStaticZone ? {} : store.beacons,
+        warpBeacons: worldMode === 'sandbox' ? store.warpBeacons : {},
         facings: worldMode === 'job' ? {} : (worldMode === 'center' ? centerWorld.facings : store.facings),
         elevator: worldMode === 'center' ? getCenterElevatorPayload() : (worldMode === 'sandbox' ? getCelesvilleElevatorPayload() : null),
         elevators: worldMode === 'sandbox' ? getAllSandboxElevators() : null,
@@ -1503,7 +1522,7 @@ wss.on('connection', (ws) => {
 
         const blockId = slot.block;
         const isBeaconBlock = blockId === 'protect_beacon' || blockId === 'stealth_beacon';
-        if ((isBeaconBlock || blockId === 'npc_beacon') && !player.isAdmin) {
+        if ((isBeaconBlock || blockId === 'npc_beacon' || blockId === 'warp_beacon') && !player.isAdmin) {
           send(ws, { type: 'toast', level: 'warn', text: '🔒 관리자 전용 비콘은 /관리자 모드에서만 설치할 수 있습니다.' });
           return;
         }
@@ -1599,6 +1618,12 @@ wss.on('connection', (ws) => {
         }
         if (blockId === 'sign' || blockId === 'sign_fixed') broadcast({ type: 'signs_update', signs: store.signs });
         if (blockId === 'portal') broadcast({ type: 'portals_update', portals: store.portals });
+        if (blockId === 'warp_beacon') {
+          const defaultName = `🧭 워프 지점 #${Object.keys(store.warpBeacons).length + 1}`;
+          const wb = store.setWarpBeacon(x, y, z, defaultName, player.nickname);
+          broadcast({ type: 'warp_beacons_update', warpBeacons: store.warpBeacons }, null, 'sandbox');
+          send(ws, { type: 'warp_beacon_rename_open', beacon: wb });
+        }
         if (isBeaconBlock) {
           broadcast({ type: 'beacons_update', beacons: store.beacons });
           broadcast({ type: 'regions_update', regions: store.regions });
@@ -2297,6 +2322,18 @@ wss.on('connection', (ws) => {
         break;
       }
 
+      case 'warp_beacon_rename': {
+        if (!player.isAdmin || player.world !== 'sandbox') return;
+        const x = Math.floor(Number(msg.x)), y = Math.floor(Number(msg.y)), z = Math.floor(Number(msg.z));
+        if (!store.inBounds(x, y, z) || store.getBlock(x, y, z) !== 'warp_beacon') return;
+        const name = String(msg.name || '').trim().slice(0, 24);
+        if (!name) return;
+        store.setWarpBeacon(x, y, z, name, player.nickname);
+        broadcast({ type: 'warp_beacons_update', warpBeacons: store.warpBeacons }, null, 'sandbox');
+        send(ws, { type: 'toast', level: 'success', text: `🧭 워프 비컨 이름을 [${name}](으)로 저장했습니다!` });
+        break;
+      }
+
       case 'npc_beacon_open': {
         if (!player.isAdmin || player.world === 'job') {
           send(ws, { type: 'toast', level: 'warn', text: '🔒 NPC 비컨은 /관리자 모드에서만 사용할 수 있습니다.' });
@@ -2990,8 +3027,8 @@ wss.on('connection', (ws) => {
         if (!store.inBounds(x, y, z)) return;
         const existing = store.getBlock(x, y, z);
         if (!existing) return;
-        if ((existing === 'protect_beacon' || existing === 'stealth_beacon') && !player.isAdmin) {
-          send(ws, { type: 'toast', level: 'warn', text: '🔒 보호 비콘은 관리자만 철거할 수 있습니다.' });
+        if ((existing === 'protect_beacon' || existing === 'stealth_beacon' || existing === 'warp_beacon') && !player.isAdmin) {
+          send(ws, { type: 'toast', level: 'warn', text: '🔒 보호/워프 비콘은 관리자만 철거할 수 있습니다.' });
           return;
         }
         const bDef = BLOCKS[existing];
@@ -3091,6 +3128,11 @@ wss.on('connection', (ws) => {
         }
         if (existing === 'sign' || existing === 'sign_fixed') broadcast({ type: 'signs_update', signs: store.signs });
         if (existing === 'portal') broadcast({ type: 'portals_update', portals: store.portals });
+        if (existing === 'warp_beacon') {
+          store.removeWarpBeacon(x, y, z);
+          broadcast({ type: 'warp_beacons_update', warpBeacons: store.warpBeacons }, null, 'sandbox');
+          send(ws, { type: 'toast', level: 'info', text: '🧭 워프 비컨을 철거했습니다.' });
+        }
         if (existing === 'protect_beacon' || existing === 'stealth_beacon') {
           broadcast({ type: 'beacons_update', beacons: store.beacons });
           broadcast({ type: 'regions_update', regions: store.regions });
@@ -3208,7 +3250,7 @@ wss.on('connection', (ws) => {
         const itemId = String(msg.block || '');
         const def = CATALOG[itemId];
         if (!def) return;
-        const isBeacon = itemId === 'protect_beacon' || itemId === 'stealth_beacon' || itemId === 'npc_beacon';
+        const isBeacon = itemId === 'protect_beacon' || itemId === 'stealth_beacon' || itemId === 'npc_beacon' || itemId === 'warp_beacon';
         if (isBeacon && !player.isAdmin) {
           send(ws, { type: 'toast', level: 'warn', text: '🔒 관리자 전용 비콘은 관리자만 받을 수 있습니다.' });
           return;

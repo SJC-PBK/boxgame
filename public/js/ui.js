@@ -1528,7 +1528,7 @@ export class GameUI {
     const canvas = document.getElementById('minimap-canvas');
     if (!canvas || !this.cb.getMinimapData) return;
     const ctx = canvas.getContext('2d');
-    const { worldRenderer, playerPos, remotes, portals } = this.cb.getMinimapData();
+    const { worldRenderer, playerPos, playerYaw = 0, remotes, portals, warpBeacons = {} } = this.cb.getMinimapData();
     if (!worldRenderer) return;
 
     const W = 128, H = 128;
@@ -1601,10 +1601,33 @@ export class GameUI {
       warpRow.appendChild(btn);
     }
 
-    // Populate world-specific Quick Warp buttons (only rebuild when worldMode changes so clicks never drop!)
+    // Draw Warp Beacons as cyan-gold diamond pins on minimap
+    for (const wb of Object.values(warpBeacons || {})) {
+      const bx = (wb.x - minX) * sx, bz = (wb.z - minZ) * sz;
+      if (bx >= 4 && bx <= canvas.width - 4 && bz >= 4 && bz <= canvas.height - 4) {
+        ctx.fillStyle = '#38bdf8';
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(bx, bz - 5);
+        ctx.lineTo(bx + 5, bz);
+        ctx.lineTo(bx, bz + 5);
+        ctx.lineTo(bx - 5, bz);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
+    // Populate world-specific Quick Warp buttons (rebuilds whenever worldMode or warpBeacons change!)
     const quickRow = document.getElementById('map-quick-warps');
-    if (quickRow && this._lastWarpWorldMode !== this.worldMode) {
-      this._lastWarpWorldMode = this.worldMode;
+    const wbList = Object.values(warpBeacons || {});
+    const wbSig = this.worldMode === 'sandbox'
+      ? wbList.map(b => `${b.x},${b.y},${b.z}:${b.name}`).sort().join('|')
+      : '';
+    const warpKey = `${this.worldMode}::${wbSig}`;
+    if (quickRow && this._lastWarpWorldMode !== warpKey) {
+      this._lastWarpWorldMode = warpKey;
       quickRow.innerHTML = '';
       let warps;
       if (this.worldMode === 'center') {
@@ -1622,6 +1645,14 @@ export class GameUI {
         warps = [
           { label: '☕ 카페 입구', x: 0.5, y: 5.2, z: 12.5, accent: true }
         ];
+      } else if (wbList.length > 0) {
+        warps = wbList.map((b) => ({
+          label: b.name || `🧭 (${b.x},${b.z})`,
+          x: b.x + 0.5,
+          y: b.y + 0.2,
+          z: b.z + 0.5,
+          accent: true
+        }));
       } else {
         warps = [
           { label: '🏛️ 광장',       x: 0.5,   y: 37.2, z: 0.5,   accent: true },
@@ -1690,13 +1721,43 @@ export class GameUI {
       ctx.fillText(tag, rx, rz - 9);
     }
 
+    // Draw Self Position + Facing Direction Arrow & Field-of-View Cone!
+    const pxSelf = (playerPos.x - minX) * sx;
+    const pzSelf = (playerPos.z - minZ) * sz;
+    const lookAngle = Math.atan2(-Math.cos(playerYaw), -Math.sin(playerYaw));
+
+    // Translucent FOV cone
+    ctx.save();
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.28)';
+    ctx.beginPath();
+    ctx.moveTo(pxSelf, pzSelf);
+    ctx.arc(pxSelf, pzSelf, 26, lookAngle - 0.42, lookAngle + 0.42);
+    ctx.closePath();
+    ctx.fill();
+
+    // Crisp directional arrow pointer
+    ctx.translate(pxSelf, pzSelf);
+    ctx.rotate(lookAngle);
     ctx.fillStyle = '#38bdf8';
     ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 1.8;
     ctx.beginPath();
-    ctx.arc((playerPos.x - minX) * sx, (playerPos.z - minZ) * sz, 5, 0, Math.PI * 2);
+    ctx.moveTo(11, 0);     // sharp front tip
+    ctx.lineTo(-6, -6);    // left wing
+    ctx.lineTo(-3, 0);     // inner tail notch
+    ctx.lineTo(-6, 6);     // right wing
+    ctx.closePath();
     ctx.fill();
     ctx.stroke();
+    ctx.restore();
+
+    // Compass 'N' badge in top-left corner of minimap
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+    ctx.fillRect(6, 6, 18, 16);
+    ctx.fillStyle = '#f87171';
+    ctx.font = 'bold 11px Pretendard, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('N', 15, 18);
   }
 
   addChatMessage(msg) {
