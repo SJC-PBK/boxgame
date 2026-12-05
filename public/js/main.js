@@ -10,7 +10,7 @@ import { SoundEngine } from './sound.js?v=20261205a';
 import { AnimalRenderer } from './animals.js';
 import { WorldExtras } from './worldExtras.js?v=20261205d';
 import { TouchControls } from './touchControls.js?v=20261128b';
-import { GameUI } from './ui.js?v=20261205e';
+import { GameUI } from './ui.js?v=20261205g';
 import { getBiomeAt, getBiomeLabel } from '../shared/terrainGen.js';
 
 // Global contextmenu suppression (fixes right-click browser menu when opening chests/furnaces!)
@@ -634,6 +634,7 @@ const ui = new GameUI({
   getFrontPos,
   regionVis,
   onCutKey: () => handleCutActionC(),
+  onCutClear: () => send({ type: 'cut_slot_clear' }),
   get projector() { return projector; },
   onToggleSound: () => {
     sound.setMuted(!sound.muted);
@@ -1685,8 +1686,8 @@ function handleRightClickOrInteract(interactOnly = false) {
   if (!currentHit || !heldDef || heldDef.kind !== 'block') return;
   const px = currentHit.placeX, py = currentHit.placeY, pz = currentHit.placeZ;
 
-  const brushPositions = computeBrushPositions(px, py, pz);
-  if (brushPositions && !['chest', 'furnace', 'bed', 'sign', 'sign_fixed', 'portal', 'tnt', 'sapling', 'npc_beacon'].includes(heldDef.id)) {
+  const brushPositions = ui.isUsingCutSlot() ? null : computeBrushPositions(px, py, pz);
+  if (brushPositions && !['chest', 'furnace', 'bed', 'sign', 'sign_fixed', 'portal', 'tnt', 'sapling', 'npc_beacon', 'warp_beacon'].includes(heldDef.id)) {
     fpHand?.triggerSwing();
     send({ type: 'block_place_brush', positions: brushPositions, slotIndex: activeIdx });
     return;
@@ -1851,6 +1852,9 @@ window.addEventListener('wheel', (e) => {
 
 let isKeyLeftDown = false;
 let isKeyRightDown = false;
+let _xKeyHoldTimer = null;
+let _xKeyHintTimer = null;
+let _xKeyHoldFired = false;
 
 window.addEventListener('blur', () => {
   isKeyLeftDown = false;
@@ -1900,7 +1904,25 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.code === 'KeyX') {
     e.preventDefault();
-    handleCutActionC();
+    if (!e.repeat) {
+      _xKeyHoldFired = false;
+      if (_xKeyHoldTimer) { clearTimeout(_xKeyHoldTimer); _xKeyHoldTimer = null; }
+      if (_xKeyHintTimer) { clearTimeout(_xKeyHintTimer); _xKeyHintTimer = null; }
+      if (ui.cutSlot?.block) {
+        _xKeyHintTimer = setTimeout(() => {
+          ui.toast('⏳ X키를 3초간 길게 누르면 [X] 슬롯 블록이 삭제됩니다...', 'info');
+        }, 600);
+        _xKeyHoldTimer = setTimeout(() => {
+          _xKeyHoldFired = true;
+          _xKeyHoldTimer = null;
+          if (_xKeyHintTimer) { clearTimeout(_xKeyHintTimer); _xKeyHintTimer = null; }
+          send({ type: 'cut_slot_clear' });
+        }, 3000);
+      } else {
+        handleCutActionC();
+        _xKeyHoldFired = true; // already handled on keydown when slot is empty
+      }
+    }
     return;
   }
   if (e.code === 'Backquote') {
@@ -2094,6 +2116,12 @@ window.addEventListener('keydown', (e) => {
 
 window.addEventListener('keyup', (e) => {
   keys.delete(e.code);
+  if (e.code === 'KeyX') {
+    if (_xKeyHoldTimer) { clearTimeout(_xKeyHoldTimer); _xKeyHoldTimer = null; }
+    if (_xKeyHintTimer) { clearTimeout(_xKeyHintTimer); _xKeyHintTimer = null; }
+    if (!_xKeyHoldFired) handleCutActionC();
+    _xKeyHoldFired = false;
+  }
   if (e.code === 'Semicolon') { isKeyLeftDown = false; resetMining(); }
   if (e.code === 'Quote' || e.code === 'KeyJ') { isKeyRightDown = false; }
   if (!keys.has('KeyW') && !keys.has('KeyA') && !keys.has('KeyS') && !keys.has('KeyD')) {
@@ -2624,7 +2652,7 @@ function animate(now) {
       worldRenderer.updateHighlight(currentHit, ratio);
       const heldDef = catalog[ui.getActiveItemId()];
       const activePreset = brushPresets[brushModeIdx];
-      const showBrush = !!(currentHit && !isSingleBrush(activePreset) && heldDef?.kind === 'block');
+      const showBrush = !!(currentHit && !ui.isUsingCutSlot() && !isSingleBrush(activePreset) && heldDef?.kind === 'block');
       const brushKey = showBrush
         ? `${currentHit.placeX},${currentHit.placeY},${currentHit.placeZ},${brushModeIdx},${Math.abs(Math.sin(yaw)) > Math.abs(Math.cos(yaw)) ? 1 : 0}`
         : 'none';

@@ -1662,6 +1662,7 @@ wss.on('connection', (ws) => {
         if (blockId.startsWith('door_') || ['chest', 'furnace', 'bed', 'sign', 'portal', 'tnt', 'fill_bomb', 'water_bomb', 'flatten_bomb', 'fuse', 'protect_beacon', 'stealth_beacon', 'npc_beacon', 'sapling'].includes(blockId)) return;
 
         const changes = [];
+        const undoChanges = [];
         for (const p of positions) {
           if (!store.config.unlimitedBlocks && slot.count <= 0) break;
           const x = Math.round(p.x), y = Math.round(p.y), z = Math.round(p.z);
@@ -1669,15 +1670,25 @@ wss.on('connection', (ws) => {
           if (!player.isAdmin && store.findProtectingRegion(x, y, z)) continue;
           const ex = store.getBlock(x, y, z);
           if (ex && ex !== 'water') continue;
+          const prevFacing = store.facings[`${x},${y},${z}`];
           if (!store.config.unlimitedBlocks) slot.count -= 1;
           store.setBlock(x, y, z, blockId, player.nickname);
           changes.push({ x, y, z, block: blockId });
+          undoChanges.push({ x, y, z, prevBlock: ex || null, prevFacing });
         }
         if (!store.config.unlimitedBlocks && slot.count <= 0) player.bag[idx] = null;
         if (changes.length > 0) {
           player.lastBrushHistory = player.lastBrushHistory || [];
           player.lastBrushHistory.push({ blockId, coords: changes.map(c => ({ x: c.x, y: c.y, z: c.z })) });
           if (player.lastBrushHistory.length > 10) player.lastBrushHistory.shift();
+          player.editUndoStack.push({
+            world: 'sandbox',
+            label: `${CATALOG[blockId]?.name || blockId} (${changes.length}칸)`,
+            changes: undoChanges,
+            refundBlock: !store.config.unlimitedBlocks ? blockId : null,
+            refundCount: changes.length
+          });
+          if (player.editUndoStack.length > 30) player.editUndoStack.shift();
           send(ws, { type: 'bag_update', bag: player.bag });
           broadcast({ type: 'blocks_batch', changes, by: player.nickname });
         }
@@ -1726,6 +1737,10 @@ wss.on('connection', (ws) => {
           }
         }
         if (applied.length > 0) {
+          if (rec.refundBlock && rec.refundCount > 0 && !store.config.unlimitedBlocks && player.world === 'sandbox') {
+            addItemToSlots(player.bag, rec.refundBlock, rec.refundCount);
+            send(ws, { type: 'bag_update', bag: player.bag });
+          }
           broadcast({ type: 'blocks_batch', changes: applied, by: player.nickname }, null, player.world);
           if (signsDirty) {
             const sMap = player.world === 'center' ? centerWorld.signs : store.signs;
@@ -1938,23 +1953,33 @@ wss.on('connection', (ws) => {
             changes.push({ x, y: y + 1, z, block: blockId, facing: fDir });
             undoChanges.push({ x, y: y + 1, z, prevBlock: null, prevFacing: 0 });
           }
-          if (blockId === 'sign') {
+          if (blockId === 'sign' || blockId === 'sign_fixed') {
             const sText = cut.signText || `${player.nickname}의 표지판`;
-            centerWorld.signs[`${x},${y},${z}`] = { x, y, z, text: sText, author: player.nickname };
+            centerWorld.signs[`${x},${y},${z}`] = { x, y, z, text: sText, author: player.nickname, fixed: blockId === 'sign_fixed', facing: fDir };
             store.setSignOverride(`center:${x},${y},${z}`, sText);
             broadcast({ type: 'signs_update', signs: centerWorld.signs }, null, 'center');
           }
         } else {
           store.setBlock(x, y, z, blockId, player.nickname);
-          if (blockId.startsWith('stairs_') || isDoor || blockId === 'npc_beacon') store.setFacing(x, y, z, fDir);
+          if (blockId.startsWith('stairs_') || blockId.startsWith('escalator_') || blockId.startsWith('rail_') || blockId.startsWith('furn_') || blockId.startsWith('btn_') || isDoor || blockId === 'npc_beacon' || blockId === 'sign_fixed') {
+            store.setFacing(x, y, z, fDir);
+          }
           if (isDoor) {
             store.setBlock(x, y + 1, z, blockId, player.nickname);
             store.setFacing(x, y + 1, z, fDir);
             changes.push({ x, y: y + 1, z, block: blockId, facing: fDir });
             undoChanges.push({ x, y: y + 1, z, prevBlock: null, prevFacing: 0 });
           }
-          if (blockId === 'sign' && cut.signText) {
-            store.setSignText(x, y, z, cut.signText, player.nickname);
+          if (blockId === 'sign' || blockId === 'sign_fixed') {
+            const sText = cut.signText || `${player.nickname}의 표지판`;
+            store.signs[`${x},${y},${z}`] = {
+              x, y, z,
+              text: sText,
+              author: player.nickname,
+              fixed: blockId === 'sign_fixed',
+              facing: fDir
+            };
+            store.saveNow('signs');
             broadcast({ type: 'signs_update', signs: store.signs }, null, 'sandbox');
           }
         }
@@ -1966,6 +1991,18 @@ wss.on('connection', (ws) => {
         broadcast({ type: 'blocks_batch', changes, by: player.nickname }, null, player.world);
         send(ws, { type: 'cut_slot_update', cutSlot: null, autoEquip: false });
         send(ws, { type: 'toast', level: 'success', text: `✂️ [${def.name}] 이동 설치 완료!` });
+        break;
+      }
+
+      case 'cut_slot_clear': {
+        if (!player.cutSlot) {
+          send(ws, { type: 'toast', level: 'info', text: '✂️ [X] 슬롯이 이미 비어 있습니다.' });
+          return;
+        }
+        const clearedName = CATALOG[player.cutSlot.block]?.name || player.cutSlot.block;
+        player.cutSlot = null;
+        send(ws, { type: 'cut_slot_update', cutSlot: null, autoEquip: false });
+        send(ws, { type: 'toast', level: 'info', text: `🗑️ [X] 슬롯의 [${clearedName}] 블록을 삭제했습니다.` });
         break;
       }
 

@@ -934,9 +934,35 @@ export class GameUI {
       });
       cEl.classList.add('tool-q-slot');
       cEl.title = this.cutSlot?.block
-        ? `X키: 잘라낸 [${this.catalog[this.cutSlot.block]?.name || this.cutSlot.block}] 꺼내기/넣기`
+        ? `X키: 잘라낸 [${this.catalog[this.cutSlot.block]?.name || this.cutSlot.block}] 꺼내기/넣기 (3초 길게 누르면 삭제)`
         : 'X키: 잘라내기/이동 슬롯 (비어 있음)';
+      let holdTimer = null;
+      let hintTimer = null;
+      let holdCleared = false;
+      const cancelHold = () => {
+        if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+        if (hintTimer) { clearTimeout(hintTimer); hintTimer = null; }
+      };
+      cEl.addEventListener('pointerdown', (e) => {
+        if (e.button !== undefined && e.button !== 0) return;
+        holdCleared = false;
+        cancelHold();
+        if (this.cutSlot?.block) {
+          hintTimer = setTimeout(() => {
+            this.toast('⏳ 3초간 길게 누르면 [X] 슬롯 블록이 삭제됩니다...', 'info');
+          }, 600);
+          holdTimer = setTimeout(() => {
+            holdCleared = true;
+            cancelHold();
+            if (this.cb.onCutClear) this.cb.onCutClear();
+          }, 3000);
+        }
+      });
+      cEl.addEventListener('pointerup', () => cancelHold());
+      cEl.addEventListener('pointerleave', () => cancelHold());
+      cEl.addEventListener('pointercancel', () => cancelHold());
       cEl.addEventListener('click', () => {
+        if (holdCleared) { holdCleared = false; return; }
         if (this.cb.onCutKey) this.cb.onCutKey();
       });
       container.appendChild(cEl);
