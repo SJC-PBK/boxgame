@@ -86,15 +86,22 @@ let remotePlayers = new RemotePlayers(scene);
 let fpHand = null;
 let selfRig = null;
 let thirdPerson = false;
-const BRUSH_MODES = [
-  { id: 'single', label: '🪄 1×1 일반 [PgUp/Dn]',    desc: '1블록 일반 설치' },
-  { id: 'floor3', label: '🪄 3×3 바닥 [PgUp/Dn]',    desc: '3×3 평면 바닥 동시 설치' },
-  { id: 'floor5', label: '🪄 5×5 바닥 [PgUp/Dn]',    desc: '5×5 넓은 바닥 동시 설치' },
-  { id: 'row5',   label: '🪄 가로줄 5칸 [PgUp/Dn]',  desc: '바라보는 방향 기준 가로 5칸 동시 설치' },
-  { id: 'col5',   label: '🪄 세로기둥 5칸 [PgUp/Dn]', desc: '위로 5칸 기둥 동시 설치' },
-  { id: 'wall53', label: '🪄 벽면 5×3 [PgUp/Dn]',    desc: '가로 5 × 높이 3 벽면 동시 설치' }
+const DEFAULT_BRUSH_PRESETS = [
+  { w: 1, h: 1, d: 1, name: '1×1×1 일반' },
+  { w: 1, h: 5, d: 1, name: '1×5×1 기둥' },
+  { w: 5, h: 1, d: 1, name: '5×1×1 가로줄' },
+  { w: 3, h: 1, d: 3, name: '3×1×3 바닥' },
+  { w: 5, h: 1, d: 5, name: '5×1×5 바닥' },
+  { w: 5, h: 3, d: 1, name: '5×3×1 벽면' },
+  { w: 3, h: 3, d: 1, name: '3×3×1 벽면' },
+  { w: 3, h: 3, d: 3, name: '3×3×3 큐브' },
+  { w: 1, h: 3, d: 1, name: '1×3×1 기둥' }
 ];
+let brushPresets = DEFAULT_BRUSH_PRESETS.map(p => ({ ...p }));
 let brushModeIdx = 0;
+let brushPopupOpen = false;
+let brushAdminEditMode = false;
+let brushEditDraft = null;
 let mouseSensitivity = 1.0;
 let invertY = false;
 let remoteLook = false;
@@ -213,40 +220,210 @@ function syncHeldItem(itemId) {
   if (joined) send({ type: 'held_item', item: itemId });
 }
 
-function setBrushMode(idx) {
-  brushModeIdx = ((idx % BRUSH_MODES.length) + BRUSH_MODES.length) % BRUSH_MODES.length;
-  const m = BRUSH_MODES[brushModeIdx];
-  const btn = document.getElementById('btn-brush');
-  if (btn) {
-    btn.textContent = m.label;
-    btn.style.borderColor = brushModeIdx > 0 ? '#38bdf8' : '';
+function formatBrushDim(p) {
+  return `${p.w}×${p.h}×${p.d}`;
+}
+
+function isSingleBrush(p) {
+  return !p || (p.w <= 1 && p.h <= 1 && p.d <= 1);
+}
+
+function syncBrushPresetsFromConfig(cfg) {
+  if (Array.isArray(cfg?.brushPresets) && cfg.brushPresets.length > 0) {
+    brushPresets = cfg.brushPresets.slice(0, 9).map((p) => ({
+      w: Math.max(1, Math.min(7, Number(p.w) || 1)),
+      h: Math.max(1, Math.min(7, Number(p.h) || 1)),
+      d: Math.max(1, Math.min(7, Number(p.d) || 1)),
+      name: String(p.name || `${p.w || 1}×${p.h || 1}×${p.d || 1}`)
+    }));
+    if (brushModeIdx >= brushPresets.length) brushModeIdx = 0;
+    updateBrushButtonUI();
+    if (brushPopupOpen && !brushAdminEditMode) renderBrushPopup();
   }
-  ui.toast(`${m.label} — ${m.desc} (End: 1×1 · Ctrl+Z: 되돌리기)`, 'info');
+}
+
+function updateBrushButtonUI() {
+  const m = brushPresets[brushModeIdx] || brushPresets[0];
+  const btn = document.getElementById('btn-brush');
+  if (btn && m) {
+    const dim = formatBrushDim(m);
+    btn.textContent = `🪄 ${brushModeIdx + 1}:${dim} [H/F/G]`;
+    btn.style.borderColor = !isSingleBrush(m) ? '#38bdf8' : '';
+  }
+}
+
+function setBrushMode(idx, silent = false) {
+  brushModeIdx = ((idx % brushPresets.length) + brushPresets.length) % brushPresets.length;
+  const m = brushPresets[brushModeIdx];
+  updateBrushButtonUI();
+  if (brushPopupOpen && !brushAdminEditMode) renderBrushPopup();
+  if (!silent && m) {
+    ui.toast(`🪄 [${brushModeIdx + 1}번] ${formatBrushDim(m)} (${m.name}) — F: 다음 · G: 1×1×1 초기화 · H: 목록`, 'info');
+  }
+}
+
+function resetBrushToSingle() {
+  const singleIdx = brushPresets.findIndex(p => isSingleBrush(p));
+  setBrushMode(singleIdx >= 0 ? singleIdx : 0, true);
+  ui.toast('🪄 1×1×1 (1칸 일반 설치)로 초기화되었습니다.', 'info');
 }
 
 function toggleBrushMode(delta = 1) {
   setBrushMode(brushModeIdx + delta);
 }
 
+function openBrushPopup() {
+  brushPopupOpen = true;
+  brushAdminEditMode = false;
+  brushEditDraft = null;
+  document.getElementById('modal-brush')?.classList.remove('hidden');
+  renderBrushPopup();
+}
+
+function closeBrushPopup() {
+  brushPopupOpen = false;
+  brushAdminEditMode = false;
+  brushEditDraft = null;
+  document.getElementById('modal-brush')?.classList.add('hidden');
+}
+
+function toggleBrushPopup() {
+  if (brushPopupOpen) closeBrushPopup();
+  else openBrushPopup();
+}
+
+function renderBrushPopup() {
+  const listEl = document.getElementById('brush-preset-list');
+  const editBtn = document.getElementById('btn-brush-admin-edit');
+  const adminBar = document.getElementById('brush-admin-bar');
+  if (!listEl) return;
+  const isAdm = !!ui?.isAdmin;
+  if (editBtn) {
+    editBtn.classList.toggle('hidden', !isAdm);
+    editBtn.textContent = brushAdminEditMode ? '✖ 취소' : '⚙️ 편집';
+  }
+  if (adminBar) {
+    adminBar.classList.toggle('hidden', !(isAdm && brushAdminEditMode));
+  }
+  listEl.innerHTML = '';
+
+  if (isAdm && brushAdminEditMode) {
+    if (!brushEditDraft) brushEditDraft = brushPresets.map(p => ({ ...p }));
+    brushEditDraft.forEach((p, idx) => {
+      const row = document.createElement('div');
+      row.className = 'brush-edit-row';
+
+      const keyBadge = document.createElement('span');
+      keyBadge.className = 'brush-item-key';
+      keyBadge.textContent = String(idx + 1);
+
+      const mkDim = (field) => {
+        const inp = document.createElement('input');
+        inp.type = 'number';
+        inp.min = '1';
+        inp.max = '7';
+        inp.value = String(p[field]);
+        inp.className = 'brush-dim-input';
+        inp.addEventListener('change', () => {
+          const v = Math.max(1, Math.min(7, Math.round(Number(inp.value) || 1)));
+          inp.value = String(v);
+          p[field] = v;
+          p.name = `${p.w}×${p.h}×${p.d}`;
+        });
+        return inp;
+      };
+
+      const wInp = mkDim('w');
+      const hInp = mkDim('h');
+      const dInp = mkDim('d');
+      const x1 = document.createElement('span'); x1.textContent = '×';
+      const x2 = document.createElement('span'); x2.textContent = '×';
+
+      const spacer = document.createElement('span');
+      spacer.style.flex = '1';
+
+      const upBtn = document.createElement('button');
+      upBtn.className = 'brush-move-btn';
+      upBtn.textContent = '▲';
+      upBtn.disabled = idx === 0;
+      upBtn.addEventListener('click', () => {
+        if (idx <= 0) return;
+        const tmp = brushEditDraft[idx - 1];
+        brushEditDraft[idx - 1] = brushEditDraft[idx];
+        brushEditDraft[idx] = tmp;
+        renderBrushPopup();
+      });
+
+      const dnBtn = document.createElement('button');
+      dnBtn.className = 'brush-move-btn';
+      dnBtn.textContent = '▼';
+      dnBtn.disabled = idx === brushEditDraft.length - 1;
+      dnBtn.addEventListener('click', () => {
+        if (idx >= brushEditDraft.length - 1) return;
+        const tmp = brushEditDraft[idx + 1];
+        brushEditDraft[idx + 1] = brushEditDraft[idx];
+        brushEditDraft[idx] = tmp;
+        renderBrushPopup();
+      });
+
+      row.append(keyBadge, wInp, x1, hInp, x2, dInp, spacer, upBtn, dnBtn);
+      listEl.appendChild(row);
+    });
+    return;
+  }
+
+  brushPresets.forEach((p, idx) => {
+    const btn = document.createElement('button');
+    btn.className = `brush-item-btn${idx === brushModeIdx ? ' active' : ''}`;
+    btn.innerHTML = `<span style="display:flex;align-items:center;gap:8px;"><span class="brush-item-key">${idx + 1}</span><span>${formatBrushDim(p)}</span></span><span style="font-size:11.5px;color:#94a3b8;">${p.name}</span>`;
+    btn.addEventListener('click', () => {
+      setBrushMode(idx);
+      closeBrushPopup();
+    });
+    listEl.appendChild(btn);
+  });
+}
+
+document.getElementById('modal-brush')?.addEventListener('pointerdown', (e) => e.stopPropagation());
+document.getElementById('btn-brush-close')?.addEventListener('click', () => closeBrushPopup());
+document.getElementById('btn-brush-admin-edit')?.addEventListener('click', () => {
+  if (!ui?.isAdmin) return;
+  brushAdminEditMode = !brushAdminEditMode;
+  brushEditDraft = brushAdminEditMode ? brushPresets.map(p => ({ ...p })) : null;
+  renderBrushPopup();
+});
+document.getElementById('btn-brush-admin-save')?.addEventListener('click', () => {
+  if (!ui?.isAdmin || !brushEditDraft) return;
+  const cleaned = brushEditDraft.map(p => {
+    const w = Math.max(1, Math.min(7, Math.round(Number(p.w) || 1)));
+    const h = Math.max(1, Math.min(7, Math.round(Number(p.h) || 1)));
+    const d = Math.max(1, Math.min(7, Math.round(Number(p.d) || 1)));
+    const label = (w === 1 && h === 1 && d === 1) ? '1×1×1 일반' : `${w}×${h}×${d}`;
+    return { w, h, d, name: label };
+  });
+  send({ type: 'admin_set_brush_presets', presets: cleaned });
+  brushAdminEditMode = false;
+  brushEditDraft = null;
+  renderBrushPopup();
+});
+
 function computeBrushPositions(px, py, pz) {
   if (currentWorldMode === 'center') return null;
-  const mode = BRUSH_MODES[brushModeIdx].id;
-  if (mode === 'single') return null;
+  const p = brushPresets[brushModeIdx];
+  if (isSingleBrush(p)) return null;
   const out = [];
-  // Determine horizontal axis perpendicular to player look direction (for rows & walls)
   const facingX = Math.abs(Math.sin(yaw)) > Math.abs(Math.cos(yaw));
-  if (mode === 'floor3') {
-    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) out.push({ x: px + dx, y: py, z: pz + dz });
-  } else if (mode === 'floor5') {
-    for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) out.push({ x: px + dx, y: py, z: pz + dz });
-  } else if (mode === 'row5') {
-    for (let i = -2; i <= 2; i++) out.push(facingX ? { x: px, y: py, z: pz + i } : { x: px + i, y: py, z: pz });
-  } else if (mode === 'col5') {
-    for (let dy = 0; dy < 5; dy++) out.push({ x: px, y: py + dy, z: pz });
-  } else if (mode === 'wall53') {
-    for (let dy = 0; dy < 3; dy++) {
-      for (let i = -2; i <= 2; i++) {
-        out.push(facingX ? { x: px, y: py + dy, z: pz + i } : { x: px + i, y: py + dy, z: pz });
+  const wStart = -Math.floor((p.w - 1) / 2);
+  const wEnd = wStart + p.w - 1;
+  const dStart = -Math.floor((p.d - 1) / 2);
+  const dEnd = dStart + p.d - 1;
+  for (let dy = 0; dy < p.h; dy++) {
+    for (let iw = wStart; iw <= wEnd; iw++) {
+      for (let id = dStart; id <= dEnd; id++) {
+        if (out.length >= 125) break;
+        const bx = facingX ? (px + id) : (px + iw);
+        const bz = facingX ? (pz + iw) : (pz + id);
+        out.push({ x: bx, y: py + dy, z: bz });
       }
     }
   }
@@ -323,9 +500,11 @@ const touchControls = new TouchControls(canvas, {
 
 let eyedropperMode = false;
 let cutMode = false;
+let rotateMode = false;
 function setEyedropperMode(on) {
   eyedropperMode = !!on;
   if (eyedropperMode && cutMode) setCutMode(false);
+  if (eyedropperMode && rotateMode) setRotateMode(false);
   const btn = document.getElementById('btn-eyedropper');
   if (btn) btn.classList.toggle('active-tool', eyedropperMode);
   if (eyedropperMode) ui.toast('💧 스포이드 활성화! 복사할 블록을 클릭하세요. (C로 취소)', 'info');
@@ -333,10 +512,23 @@ function setEyedropperMode(on) {
 function setCutMode(on) {
   cutMode = !!on;
   if (cutMode && eyedropperMode) setEyedropperMode(false);
+  if (cutMode && rotateMode) setRotateMode(false);
   const btn = document.getElementById('btn-cut-move');
   if (btn) btn.classList.toggle('active-tool', cutMode);
   if (cutMode) ui.toast('✂️ 잘라내기 활성화! 옮길 블록(표지판·가구 등)을 클릭하세요. (X로 취소)', 'info');
 }
+function setRotateMode(on) {
+  rotateMode = !!on;
+  if (rotateMode && eyedropperMode) setEyedropperMode(false);
+  if (rotateMode && cutMode) setCutMode(false);
+  const btn = document.getElementById('btn-rotate');
+  if (btn) btn.classList.toggle('active-tool', rotateMode);
+  if (rotateMode) ui.toast('🔄 회전 모드 ON! 계단·ㄱ레일·가구 등 방향이 있는 블록을 클릭하면 90° 회전합니다. (R로 종료)', 'info');
+  else ui.toast('🔄 회전 모드 OFF', 'info');
+}
+document.getElementById('btn-rotate')?.addEventListener('click', () => {
+  if (joined) setRotateMode(!rotateMode);
+});
 function handleCutActionC() {
   if (!joined || currentWorldMode === 'job') return;
   const res = ui.pressCutSlotC();
@@ -448,7 +640,7 @@ const ui = new GameUI({
   },
   onToggleBgm: () => sound.toggleBgm(),
   onNextBgm: () => sound.nextBgmTrack().title,
-  onToggleBrush: () => toggleBrushMode(),
+  onToggleBrush: () => toggleBrushPopup(),
   onApplySettings: (s) => applyGameSettings(s),
   onWarp: (x, y, z, label) => warpPlayer(x, y, z, label),
   getMinimapData: () => ({
@@ -780,6 +972,7 @@ function handleServerMessage(msg) {
 
       ui.init(catalog, msg.recipes, textures, selfPlayer);
       ui.setServerConfig(msg.serverConfig);
+      syncBrushPresetsFromConfig(msg.serverConfig);
       ui.setWorldMode(currentWorldMode, msg.cafeRecipes, msg.cafeFridgeItems, msg.jobOrder, msg.jobScore, msg.jobCompleted);
       ui.updateTools(msg.tools);
       ui.updateBag(msg.bag);
@@ -950,6 +1143,7 @@ function handleServerMessage(msg) {
 
     case 'config_update':
       ui.setServerConfig(msg.config);
+      syncBrushPresetsFromConfig(msg.config);
       break;
 
     case 'vitals_update':
@@ -1529,6 +1723,12 @@ canvas.addEventListener('mousedown', (e) => {
   if (!joined || ui.openModalId || ui.chatOpen) return;
   if (!pointerLocked && !remoteLook) return;
   if (e.button === 0) {
+    if (rotateMode && currentHit) {
+      fpHand?.triggerSwing();
+      sound.playDoor();
+      send({ type: 'block_rotate', x: currentHit.x, y: currentHit.y, z: currentHit.z });
+      return;
+    }
     if (cutMode && currentHit) {
       send({ type: 'block_cut', x: currentHit.x, y: currentHit.y, z: currentHit.z });
       setCutMode(false);
@@ -1560,6 +1760,12 @@ canvas.addEventListener('mousedown', (e) => {
     fpHand?.triggerSwing();
   } else if (e.button === 2) {
     e.preventDefault();
+    if (rotateMode && currentHit) {
+      fpHand?.triggerSwing();
+      sound.playDoor();
+      send({ type: 'block_rotate', x: currentHit.x, y: currentHit.y, z: currentHit.z });
+      return;
+    }
     if (cutMode && currentHit) {
       send({ type: 'block_cut', x: currentHit.x, y: currentHit.y, z: currentHit.z });
       setCutMode(false);
@@ -1627,6 +1833,8 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (ui.chatOpen) { ui.closeChat(); return; }
     if (ui.openModalId) { ui.closeModal(); return; }
+    if (brushPopupOpen) { closeBrushPopup(); return; }
+    if (rotateMode) { setRotateMode(false); return; }
     if (ui.emotePopupOpen) { ui.closeEmotePopup(); return; }
     if (ui.mapPopupOpen) { ui.closeMapPopup(); return; }
   }
@@ -1634,18 +1842,20 @@ window.addEventListener('keydown', (e) => {
   if (tag === 'INPUT' || tag === 'TEXTAREA') return;
 
   if (e.code === 'KeyT' || e.code === 'Enter') { e.preventDefault(); ui.openChat(); return; }
-  if (e.code === 'KeyE') { e.preventDefault(); ui.toggleModal('modal-bag'); return; }
-  if (e.code === 'KeyR') { e.preventDefault(); ui.toggleModal('modal-craft'); return; }
+  if (e.code === 'Comma') { e.preventDefault(); ui.toggleModal('modal-bag'); return; }
+  if (e.code === 'Period') { e.preventDefault(); ui.toggleModal('modal-craft'); return; }
+  if (e.code === 'KeyE') { e.preventDefault(); ui.toggleModal('modal-emote'); return; }
+  if (e.code === 'KeyR') { e.preventDefault(); setRotateMode(!rotateMode); return; }
   if (e.code === 'KeyK') { e.preventDefault(); ui.toggleModal('modal-skin'); return; }
   if (e.code === 'KeyB') { e.preventDefault(); ui.toggleModal('modal-blueprint'); return; }
   if (e.code === 'KeyO') { e.preventDefault(); ui.toggleModal('modal-settings'); return; }
   if (e.code === 'KeyP') { e.preventDefault(); ui.toggleModal('modal-admin'); return; }
   if (e.code === 'KeyM') { e.preventDefault(); ui.toggleModal('modal-map'); return; }
-  if (e.code === 'KeyG') { e.preventDefault(); ui.toggleModal('modal-emote'); return; }
+  if (e.code === 'KeyF') { e.preventDefault(); toggleBrushMode(1); return; }
+  if (e.code === 'KeyG') { e.preventDefault(); resetBrushToSingle(); return; }
+  if (e.code === 'KeyH') { e.preventDefault(); toggleBrushPopup(); return; }
   if (e.code === 'KeyQ') { e.preventDefault(); ui.pressToolSwitchQ(); return; }
-  if (e.code === 'PageUp') { e.preventDefault(); toggleBrushMode(1); return; }
-  if (e.code === 'PageDown') { e.preventDefault(); toggleBrushMode(-1); return; }
-  if (e.code === 'End') { e.preventDefault(); setBrushMode(0); return; }
+  if (e.code === 'End') { e.preventDefault(); resetBrushToSingle(); return; }
   if (e.code === 'KeyZ') {
     e.preventDefault();
     send({ type: 'block_undo_edit' });
@@ -1661,7 +1871,6 @@ window.addEventListener('keydown', (e) => {
     handleCutActionC();
     return;
   }
-  if (e.code === 'KeyF') { e.preventDefault(); handleRightClickOrInteract(false); return; }
   if (e.code === 'Backquote') {
     e.preventDefault();
     if (!e.repeat && !ui.openModalId && !ui.chatOpen && currentWorldMode === 'sandbox' && ridingTrain && ridingTrain.unitIndex === 0) {
@@ -1711,9 +1920,15 @@ window.addEventListener('keydown', (e) => {
     }
     return;
   }
-  if (e.code === 'Semicolon' || e.code === 'KeyH') {
+  if (e.code === 'Semicolon') {
     e.preventDefault();
     if (!e.repeat && !ui.openModalId && !ui.chatOpen) {
+      if (rotateMode && currentHit) {
+        fpHand?.triggerSwing();
+        sound.playDoor();
+        send({ type: 'block_rotate', x: currentHit.x, y: currentHit.y, z: currentHit.z });
+        return;
+      }
       if (cutMode && currentHit) {
         send({ type: 'block_cut', x: currentHit.x, y: currentHit.y, z: currentHit.z });
         setCutMode(false);
@@ -1748,6 +1963,12 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Quote' || e.code === 'KeyJ') {
     e.preventDefault();
     if (!e.repeat && !ui.openModalId && !ui.chatOpen) {
+      if (rotateMode && currentHit) {
+        fpHand?.triggerSwing();
+        sound.playDoor();
+        send({ type: 'block_rotate', x: currentHit.x, y: currentHit.y, z: currentHit.z });
+        return;
+      }
       if (cutMode && currentHit) {
         send({ type: 'block_cut', x: currentHit.x, y: currentHit.y, z: currentHit.z });
         setCutMode(false);
@@ -1779,6 +2000,12 @@ window.addEventListener('keydown', (e) => {
 
   if (e.code.startsWith('Digit') || e.code.startsWith('Numpad')) {
     const n = Number(e.code.replace(/^(Digit|Numpad)/, ''));
+    if (brushPopupOpen && !brushAdminEditMode && n >= 1 && n <= brushPresets.length) {
+      e.preventDefault();
+      setBrushMode(n - 1);
+      closeBrushPopup();
+      return;
+    }
     if ((currentWorldMode === 'center' || currentWorldMode === 'sandbox') && (worldExtras.isInsideElevator(playerPos) || worldExtras.isNearElevator(playerPos))) {
       const es = worldExtras.getElevatorState();
       const allowed = es?.config?.floors?.map(f => f.floor) || [];
@@ -1835,7 +2062,7 @@ window.addEventListener('keydown', (e) => {
 
 window.addEventListener('keyup', (e) => {
   keys.delete(e.code);
-  if (e.code === 'Semicolon' || e.code === 'KeyH') { isKeyLeftDown = false; resetMining(); }
+  if (e.code === 'Semicolon') { isKeyLeftDown = false; resetMining(); }
   if (e.code === 'Quote' || e.code === 'KeyJ') { isKeyRightDown = false; }
   if (!keys.has('KeyW') && !keys.has('KeyA') && !keys.has('KeyS') && !keys.has('KeyD')) {
     doubleTapSprint = false;
@@ -2352,7 +2579,7 @@ function animate(now) {
       const ratio = miningTargetKey && Number.isFinite(miningDuration) ? Math.min(1, miningElapsed / miningDuration) : 0;
       worldRenderer.updateHighlight(currentHit, ratio);
       const heldDef = catalog[ui.getActiveItemId()];
-      if (currentHit && brushModeIdx > 0 && heldDef?.kind === 'block') {
+      if (currentHit && !isSingleBrush(brushPresets[brushModeIdx]) && heldDef?.kind === 'block') {
         worldRenderer.updateBrushPreview(computeBrushPositions(currentHit.placeX, currentHit.placeY, currentHit.placeZ));
       } else {
         worldRenderer.updateBrushPreview(null);

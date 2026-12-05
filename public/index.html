@@ -81,11 +81,12 @@
           <button id="btn-undo-edit" class="hud-btn" title="방금 제거/설치한 블록 되돌리기 (Z 또는 Ctrl+Z)">↩ 되돌리기 [Z]</button>
           <button id="btn-eyedropper" class="hud-btn" title="스포이드: 누른 뒤 블록을 클릭하면 바로 손에 들기 (C 또는 휠클릭)">💧 스포이드 [C]</button>
           <button id="btn-cut-move" class="hud-btn" title="잘라내기/이동: X를 누르고 블록을 클릭해 [X] 슬롯에 담아 옮기기">✂️ 잘라내기 [X]</button>
-          <button id="btn-brush" class="hud-btn" title="건축 붓 모드 전환: PgUp(다음) · PgDn(이전) · End(1×1 복귀)">🪄 1×1 일반 [PgUp/Dn]</button>
+          <button id="btn-rotate" class="hud-btn" title="블록 회전 모드: R을 누르고 방향이 있는 블록을 클릭하면 90° 회전">🔄 회전 [R]</button>
+          <button id="btn-brush" class="hud-btn" title="배치 크기 선택: H(1~9 팝업) · F(다음 모드) · G(1×1×1 초기화)">🪄 1×1×1 [H/F/G]</button>
           <button id="btn-map" class="hud-btn" title="실시간 미니맵 & 빠른 워프 (M)">🗺️ 지도 [M]</button>
-          <button id="btn-emote" class="hud-btn" title="이모트 표현 (G)">😊 [G]</button>
-          <button id="btn-bag" class="hud-btn" title="개인 가방 & 보급함 (E)">🎒 가방 [E]</button>
-          <button id="btn-craft" class="hud-btn" title="도구·제련 제작대 (R)">🔨 제작 [R]</button>
+          <button id="btn-emote" class="hud-btn" title="이모트 표현 (E)">😊 [E]</button>
+          <button id="btn-bag" class="hud-btn" title="개인 가방 & 보급함 (,)">🎒 가방 [,]</button>
+          <button id="btn-craft" class="hud-btn" title="도구·제련 제작대 (.)">🔨 제작 [.]</button>
           <button id="btn-skin" class="hud-btn" title="스킨 꾸미기 & 64×64 에디터 (K)">🎨 스킨 [K]</button>
           <button id="btn-blueprint" class="hud-btn" title="설계도 투영 (B)">📐 설계도 [B]</button>
           <button id="btn-settings" class="hud-btn" title="시야·감도·화질 설정 (O)">⚙️ 설정 [O]</button>
@@ -683,7 +684,7 @@
   <!-- Floating Non-Blocking Popup: Emotes -->
   <div id="modal-emote" class="floating-popup emote-popup hidden">
     <div class="modal-header" style="padding:8px 12px;">
-      <h2 style="font-size:13.5px;">😊 감정표현 [G] (이동하며 사용 가능)</h2>
+      <h2 style="font-size:13.5px;">😊 감정표현 [E] (이동하며 사용 가능)</h2>
       <button class="modal-close" data-close="modal-emote">✕</button>
     </div>
     <div class="modal-body" style="padding:10px 12px;">
@@ -694,6 +695,24 @@
         <button class="btn-sm accent" data-em="💃|신난다!">💃 신난다!</button>
         <button class="btn-sm accent" data-em="⛏️|채굴 중">⛏️ 채굴 중</button>
         <button class="btn-sm accent" data-em="😂|하하하">😂 하하하</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Non-Blocking Popup: Builder Brush Quick Selector [H] (1~9 keys + Admin Reorder/Edit) -->
+  <div id="modal-brush" class="floating-popup brush-popup hidden">
+    <div class="modal-header" style="padding:8px 12px;gap:6px;">
+      <h2 style="font-size:13px;">🪄 배치 모드 [H] (숫자 1~9 선택)</h2>
+      <div style="display:flex;align-items:center;gap:4px;">
+        <button id="btn-brush-admin-edit" class="btn-sm hidden" style="padding:2px 7px;font-size:11px;">⚙️ 편집</button>
+        <button id="btn-brush-close" class="modal-close">✕</button>
+      </div>
+    </div>
+    <div class="modal-body" style="padding:8px 10px;">
+      <div id="brush-preset-list" class="brush-preset-list"></div>
+      <div id="brush-admin-bar" class="hidden" style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;gap:6px;">
+        <span style="font-size:11px;color:#94a3b8;">가로(W)×높이(H)×깊이(D) · 순서 ▲▼</span>
+        <button id="btn-brush-admin-save" class="btn-sm accent" style="padding:4px 10px;font-size:12px;">💾 저장</button>
       </div>
     </div>
   </div>
@@ -845,6 +864,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/main.js?v=20261205a"></script>
+  <script type="module" src="./js/main.js?v=20261205b"></script>
 </body>
 </html>

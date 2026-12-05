@@ -1610,7 +1610,7 @@ wss.on('connection', (ws) => {
       case 'block_place_brush': {
         if (player.world === 'job' || player.world === 'center') return;
         const { positions, slotIndex } = msg;
-        if (!Array.isArray(positions) || positions.length === 0 || positions.length > 25) return;
+        if (!Array.isArray(positions) || positions.length === 0 || positions.length > 125) return;
         const idx = Number(slotIndex);
         if (!Number.isInteger(idx) || idx < 0 || idx >= BAG_SIZE) return;
         const slot = player.bag[idx];
@@ -2431,6 +2431,80 @@ wss.on('connection', (ws) => {
       case 'fire_drill_stop': {
         if (player.world !== 'center') return;
         stopCenterFireDrill(player.nickname);
+        break;
+      }
+
+      case 'block_rotate': {
+        if (player.world === 'job') return;
+        const x = Math.floor(Number(msg.x)), y = Math.floor(Number(msg.y)), z = Math.floor(Number(msg.z));
+        const isCenter = player.world === 'center';
+        const targetStore = isCenter ? centerWorld : store;
+        if (!targetStore.inBounds(x, y, z)) return;
+        if (!isCenter && !player.isAdmin && store.findProtectingRegion(x, y, z)) {
+          send(ws, { type: 'toast', level: 'warn', text: '🔒 보호 구역의 블록은 회전할 수 없습니다.' });
+          return;
+        }
+        const blockId = targetStore.getBlock(x, y, z);
+        if (!blockId) return;
+        const isRotatable = (
+          blockId.startsWith('stairs_') ||
+          blockId.startsWith('escalator_') ||
+          blockId.startsWith('rail_') ||
+          blockId.startsWith('door_') ||
+          blockId.startsWith('psd_') ||
+          blockId.startsWith('subway_gate_') ||
+          blockId.startsWith('furn_') ||
+          blockId.startsWith('btn_') ||
+          blockId === 'sign_fixed' ||
+          blockId === 'fire_hydrant' ||
+          blockId === 'npc_beacon'
+        );
+        if (!isRotatable) {
+          send(ws, { type: 'toast', level: 'info', text: 'ℹ️ 이 블록은 방향이 없어 회전할 수 없습니다.' });
+          return;
+        }
+        const k = `${x},${y},${z}`;
+        const curFacing = Number((isCenter ? centerWorld.facings[k] : store.facings[k]) ?? 0) & 3;
+        const nextFacing = (curFacing + 1) & 3;
+        const dirLabels = ['북(N)', '동(E)', '남(S)', '서(W)'];
+        const applyFacing = (bx, by, bz, bid) => {
+          if (isCenter) {
+            centerWorld.facings[`${bx},${by},${bz}`] = nextFacing;
+            store.setCenterFurn(bx, by, bz, bid, nextFacing);
+          } else {
+            store.setFacing(bx, by, bz, nextFacing);
+          }
+        };
+        const changes = [{ x, y, z, block: blockId, facing: nextFacing }];
+        applyFacing(x, y, z, blockId);
+        // Rotate paired upper/lower half of 1x2 doors together
+        if (blockId.startsWith('door_') || blockId.startsWith('psd_')) {
+          if (targetStore.inBounds(x, y + 1, z) && targetStore.getBlock(x, y + 1, z) === blockId) {
+            applyFacing(x, y + 1, z, blockId);
+            changes.push({ x, y: y + 1, z, block: blockId, facing: nextFacing });
+          } else if (targetStore.inBounds(x, y - 1, z) && targetStore.getBlock(x, y - 1, z) === blockId) {
+            applyFacing(x, y - 1, z, blockId);
+            changes.push({ x, y: y - 1, z, block: blockId, facing: nextFacing });
+          }
+        }
+        if (changes.length === 1) {
+          broadcast({ type: 'block_update', x, y, z, block: blockId, facing: nextFacing, by: player.nickname }, null, player.world);
+        } else {
+          broadcast({ type: 'blocks_batch', changes, by: player.nickname }, null, player.world);
+        }
+        send(ws, { type: 'toast', level: 'success', text: `🔄 블록을 90° 회전했습니다! (방향: ${dirLabels[nextFacing]})` });
+        break;
+      }
+
+      case 'admin_set_brush_presets': {
+        if (!player.isAdmin) {
+          send(ws, { type: 'toast', level: 'warn', text: '🔒 브러시 프리셋 편집은 관리자만 가능합니다.' });
+          return;
+        }
+        if (!Array.isArray(msg.presets)) return;
+        const updated = store.setConfig({ brushPresets: msg.presets });
+        broadcast({ type: 'config_update', config: updated });
+        send(ws, { type: 'toast', level: 'success', text: '💾 1~9번 배치 프리셋 설정을 저장했습니다!' });
         break;
       }
 

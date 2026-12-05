@@ -9,6 +9,32 @@ import {
 import { getBaseBlock, SURFACE_BASE } from '../shared/terrainGen.js';
 import { isInsideSubwayProtection, SUBWAY_BOUNDS } from './subwaySystem.js';
 
+export const DEFAULT_BRUSH_PRESETS = [
+  { w: 1, h: 1, d: 1, name: '1×1×1 일반' },
+  { w: 1, h: 5, d: 1, name: '1×5×1 기둥' },
+  { w: 5, h: 1, d: 1, name: '5×1×1 가로줄' },
+  { w: 3, h: 1, d: 3, name: '3×1×3 바닥' },
+  { w: 5, h: 1, d: 5, name: '5×1×5 바닥' },
+  { w: 5, h: 3, d: 1, name: '5×3×1 벽면' },
+  { w: 3, h: 3, d: 1, name: '3×3×1 벽면' },
+  { w: 3, h: 3, d: 3, name: '3×3×3 큐브' },
+  { w: 1, h: 3, d: 1, name: '1×3×1 기둥' }
+];
+
+export function sanitizeBrushPresets(list) {
+  if (!Array.isArray(list) || list.length === 0) return DEFAULT_BRUSH_PRESETS.map(p => ({ ...p }));
+  const out = [];
+  for (let i = 0; i < 9; i++) {
+    const src = list[i] || DEFAULT_BRUSH_PRESETS[i];
+    const w = Math.max(1, Math.min(7, Math.round(Number(src?.w) || 1)));
+    const h = Math.max(1, Math.min(7, Math.round(Number(src?.h) || 1)));
+    const d = Math.max(1, Math.min(7, Math.round(Number(src?.d) || 1)));
+    const rawName = typeof src?.name === 'string' ? src.name.trim().slice(0, 20) : '';
+    out.push({ w, h, d, name: rawName || `${w}×${h}×${d}` });
+  }
+  return out;
+}
+
 // Kept for Job Village compact RLE encoding
 export function encodeRLE(grid) {
   const out = [];
@@ -95,7 +121,8 @@ export class WorldStore {
     this.config = {
       supplyEnabled: false,
       unlimitedBlocks: false,
-      saboSwordEnabled: false
+      saboSwordEnabled: false,
+      brushPresets: sanitizeBrushPresets(null)
     };
 
     this._saveTimers = {};
@@ -233,7 +260,8 @@ export class WorldStore {
         supplyEnabled: !!savedConfig.supplyEnabled,
         unlimitedBlocks: !!savedConfig.unlimitedBlocks,
         saboSwordEnabled: !!savedConfig.saboSwordEnabled,
-        sandboxBuildVersion: savedConfig.sandboxBuildVersion || ''
+        sandboxBuildVersion: savedConfig.sandboxBuildVersion || '',
+        brushPresets: sanitizeBrushPresets(savedConfig.brushPresets)
       };
     } else {
       this.saveNow('config');
@@ -1049,6 +1077,7 @@ export class WorldStore {
     if (typeof patch.supplyEnabled === 'boolean') this.config.supplyEnabled = patch.supplyEnabled;
     if (typeof patch.unlimitedBlocks === 'boolean') this.config.unlimitedBlocks = patch.unlimitedBlocks;
     if (typeof patch.saboSwordEnabled === 'boolean') this.config.saboSwordEnabled = patch.saboSwordEnabled;
+    if (Array.isArray(patch.brushPresets)) this.config.brushPresets = sanitizeBrushPresets(patch.brushPresets);
     this.saveNow('config');
     return { ...this.config };
   }
