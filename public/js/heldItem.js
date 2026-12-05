@@ -7,6 +7,53 @@ export function buildHeldItemMesh(itemId, catalog, textures) {
 
   if (def.kind === 'tool') {
     const group = new THREE.Group();
+
+    // Legendary 3D Crimson-Gold Sabo Sword (matches hotbar icon — both 1st-person & 3rd-person!)
+    if (def.toolType === 'sword') {
+      const goldMat   = new THREE.MeshStandardMaterial({ color: '#facc15', metalness: 0.65, roughness: 0.25 });
+      const gripMat   = new THREE.MeshLambertMaterial({ color: '#450a0a' });
+      const bladeMat  = new THREE.MeshStandardMaterial({ color: '#dc2626', emissive: '#7f1d1d', emissiveIntensity: 0.45, metalness: 0.4, roughness: 0.2 });
+      const edgeMat   = new THREE.MeshBasicMaterial({ color: '#ff6b81' });
+      const fullerMat = new THREE.MeshBasicMaterial({ color: '#fde047' });
+      const gemMat    = new THREE.MeshBasicMaterial({ color: '#ef4444' });
+
+      // Pommel + wrapped hilt
+      const pommel = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.065, 0.085), goldMat);
+      pommel.position.set(0, -0.04, 0);
+      const grip = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.16, 0.052), gripMat);
+      grip.position.set(0, 0.06, 0);
+      const gripRing = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.025, 0.062), goldMat);
+      gripRing.position.set(0, 0.06, 0);
+
+      // Ornate winged golden crossguard + ruby center gem
+      const guardMain = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.06, 0.26), goldMat);
+      guardMain.position.set(0, 0.16, 0);
+      const wingF = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.085, 0.07), goldMat);
+      wingF.position.set(0, 0.19, -0.14);
+      wingF.rotation.x = -0.35;
+      const wingB = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.085, 0.07), goldMat);
+      wingB.position.set(0, 0.19, 0.14);
+      wingB.rotation.x = 0.35;
+      const gem = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.045, 0.055), gemMat);
+      gem.position.set(0, 0.16, 0);
+
+      // Broad crimson blade + glowing gold fuller + bright razor edges + tapered tip!
+      const bladeBase = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.44, 0.125), bladeMat);
+      bladeBase.position.set(0, 0.40, 0);
+      const bladeEdge = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.44, 0.145), edgeMat);
+      bladeEdge.position.set(0, 0.40, 0);
+      const fuller = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.36, 0.032), fullerMat);
+      fuller.position.set(0, 0.38, 0);
+      const tipMid = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.09, 0.09), bladeMat);
+      tipMid.position.set(0, 0.65, 0);
+      const tipEnd = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.075, 0.048), edgeMat);
+      tipEnd.position.set(0, 0.72, 0);
+
+      group.add(pommel, grip, gripRing, guardMain, wingF, wingB, gem, bladeBase, bladeEdge, fuller, tipMid, tipEnd);
+      group.rotation.set(-0.34, 0.14, 0.06);
+      return group;
+    }
+
     const handleMat = new THREE.MeshLambertMaterial({ color: '#784820' });
     const headMat = new THREE.MeshLambertMaterial({ color: def.color || '#cbd5e1' });
 

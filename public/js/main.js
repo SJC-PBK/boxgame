@@ -1,8 +1,8 @@
 import * as THREE from '../vendor/three/three.module.min.js';
 import { TextureLibrary } from './textures.js?v=20261205e';
 import { WorldRenderer } from './worldRenderer.js?v=20261205f';
-import { RemotePlayers, createAvatarRig, applySkinToRig, setRigHeldItem } from './players.js';
-import { FirstPersonHand } from './heldItem.js';
+import { RemotePlayers, createAvatarRig, applySkinToRig, setRigHeldItem } from './players.js?v=20261205h';
+import { FirstPersonHand } from './heldItem.js?v=20261205h';
 import { BlueprintProjector } from './blueprint.js';
 import { RegionVisualizer } from './regions.js';
 import { SkySystem } from './sky.js';

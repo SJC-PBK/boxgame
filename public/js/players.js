@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three/three.module.min.js';
-import { buildHeldItemMesh } from './heldItem.js';
+import { buildHeldItemMesh } from './heldItem.js?v=20261205h';
 
 function makeNameplateSprite(nickname, isAdmin) {
   const canvas = document.createElement('canvas');

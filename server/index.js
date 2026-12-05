@@ -917,6 +917,14 @@ setInterval(() => {
   const now = Date.now();
   for (const p of players.values()) {
     if (p.world !== 'sandbox') continue;
+    if (isSaboSwordVip(p)) {
+      if (p.hunger < 20 || p.hp < 20) {
+        p.hunger = 20;
+        p.hp = 20;
+        send(p.ws, { type: 'vitals_update', hp: 20, hunger: 20 });
+      }
+      continue;
+    }
     if (now - (p.lastAteAt || now) < HUNGER_TICK_MS) continue;
     p.lastAteAt = now;
     if (p.hunger > 0) {
@@ -1184,8 +1192,9 @@ wss.on('connection', (ws) => {
         bag[0] = { block: 'protect_beacon', count: 16 };
         bag[1] = { block: 'stealth_beacon', count: 16 };
       }
+      const isVipLogin = worldMode === 'sandbox' && SABO_SWORD_VIP_NICKNAMES.has(rawNick);
       const tools = isStaticZone ? null : createStarterTools();
-      if (tools && isAdminLogin && store.config.saboSwordEnabled) {
+      if (tools && (isVipLogin || (isAdminLogin && store.config.saboSwordEnabled))) {
         tools.sword = 'sabo_sword';
       }
       let startPos;
@@ -1211,7 +1220,7 @@ wss.on('connection', (ws) => {
         heldItem: bag[0]?.block || null,
         x: startPos.x, y: startPos.y, z: startPos.z,
         spawn: { ...startPos },
-        yaw: worldMode === 'center' ? -Math.PI / 2 : 0, pitch: 0, isAdmin: isAdminLogin, bag, tools,
+        yaw: worldMode === 'center' ? -Math.PI / 2 : 0, pitch: 0, isAdmin: isAdminLogin, personalSaboSword: isVipLogin, bag, tools,
         hp: 20, hunger: 20, lastAteAt: Date.now(),
         jobOrder: initialOrder, jobScore: 0, jobCompleted: 0,
         openChestKey: null, openFurnaceKey: null,
