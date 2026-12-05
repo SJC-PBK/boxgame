@@ -48,6 +48,26 @@ const HELD_LIGHT_PROPS = {
   jumppad: { intensity: 1.6, distance: 9,  color: new THREE.Color(0x38bdf8) }
 };
 const DEFAULT_PLAYER_LIGHT_COLOR = new THREE.Color(0xffe6b3);
+// Character Forehead Headlight (SpotLight beam + target, toggled with [N] key!)
+const headLight = new THREE.SpotLight(0xfffbeb, 0, 38, Math.PI * 0.22, 0.45, 1.1);
+const headLightTarget = new THREE.Object3D();
+scene.add(headLight, headLightTarget);
+headLight.target = headLightTarget;
+let headlightOn = false;
+let selfHeadlampMesh = null;
+
+function setHeadlight(on) {
+  headlightOn = !!on;
+  headLight.intensity = headlightOn ? 6.8 : 0;
+  if (selfHeadlampMesh) selfHeadlampMesh.visible = headlightOn;
+  const btn = document.getElementById('btn-headlight');
+  if (btn) btn.classList.toggle('active-tool', headlightOn);
+  sound.playDoor();
+  ui.toast(headlightOn ? '🔦 헤드라이트 ON! 바라보는 방향을 환하게 비춥니다. (N으로 끄기)' : '🔦 헤드라이트 OFF', 'info');
+}
+document.getElementById('btn-headlight')?.addEventListener('click', () => {
+  if (joined) setHeadlight(!headlightOn);
+});
 const elUnderwaterTint = document.getElementById('underwater-tint');
 const elDebugHud = document.getElementById('debug-hud');
 let _lastUwState = false;
@@ -1894,6 +1914,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyO') { e.preventDefault(); ui.toggleModal('modal-settings'); return; }
   if (e.code === 'KeyP') { e.preventDefault(); ui.toggleModal('modal-admin'); return; }
   if (e.code === 'KeyM') { e.preventDefault(); ui.toggleModal('modal-map'); return; }
+  if (e.code === 'KeyN') { e.preventDefault(); setHeadlight(!headlightOn); return; }
   if (e.code === 'KeyF') { e.preventDefault(); toggleBrushMode(1); return; }
   if (e.code === 'KeyG') { e.preventDefault(); resetBrushToSingle(); return; }
   if (e.code === 'KeyH') { e.preventDefault(); toggleBrushPopup(); return; }
@@ -2575,6 +2596,17 @@ function animate(now) {
       } else {
         playerLight.position.set(playerPos.x, playerPos.y + 1.4, playerPos.z);
       }
+      if (headlightOn) {
+        headLight.position.set(eyePos.x, eyePos.y + 0.14, eyePos.z);
+        headLightTarget.position.set(
+          eyePos.x + lookDir.x * 12,
+          eyePos.y + lookDir.y * 12,
+          eyePos.z + lookDir.z * 12
+        );
+        headLightTarget.updateMatrixWorld();
+        targetInt = Math.max(targetInt, 2.2);
+        targetDist = Math.max(targetDist, 18);
+      }
       const lerpAmt = Math.min(1, dt * 12);
       playerLight.intensity += (targetInt - playerLight.intensity) * lerpAmt;
       playerLight.distance += (targetDist - playerLight.distance) * lerpAmt;
@@ -2618,6 +2650,24 @@ function animate(now) {
     }
 
     if (selfRig) {
+      if (!selfHeadlampMesh && selfRig.head) {
+        // Sleek glowing headlamp mounted on character forehead (visible in 3rd-person view!)
+        const lampGrp = new THREE.Group();
+        const housing = new THREE.Mesh(
+          new THREE.BoxGeometry(0.18, 0.11, 0.08),
+          new THREE.MeshLambertMaterial({ color: 0x1e293b })
+        );
+        const lens = new THREE.Mesh(
+          new THREE.BoxGeometry(0.13, 0.07, 0.04),
+          new THREE.MeshBasicMaterial({ color: 0xfef08a })
+        );
+        lens.position.set(0, 0, -0.04);
+        lampGrp.add(housing, lens);
+        lampGrp.position.set(0, 0.14, -0.25);
+        lampGrp.visible = headlightOn;
+        selfRig.head.add(lampGrp);
+        selfHeadlampMesh = lampGrp;
+      }
       selfRig.group.position.copy(playerPos);
       selfRig.group.rotation.y = yaw;
       selfRig.head.rotation.x = Math.max(-0.8, Math.min(0.8, pitch));
