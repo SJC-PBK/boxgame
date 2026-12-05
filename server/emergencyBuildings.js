@@ -234,16 +234,23 @@ export function stampEmergencyBuildings(store) {
       set(ox + W - 1, roofY + 1, oz + dz, 'glass');
     }
 
-    // 2. Interior Stairwell on East Side (dx = W-5..W-2, dz = 2..8) connecting 1F -> 2F -> 3F -> Roof!
+    // 2. Interior Stairwell on East Side (dx = W-4..W-3, dz = 3..7) connecting 1F -> 2F -> 3F -> Roof!
+    // Strict opening ONLY over exact stair footprint (stX..stX+1, oz+3..oz+7) + solid landing at oz+2 + glass side railings!
     const stX = ox + W - 4;
     for (let f = 0; f < 3; f++) {
       const fy = oy + f * FLOOR_H;
-      // Cut stairwell opening in ceiling above
-      fill(stX - 1, fy + FLOOR_H, oz + 2, stX + 1, fy + FLOOR_H, oz + 7, null);
+      const nextY = fy + FLOOR_H;
+      // Cut stairwell opening STRICTLY over stX..stX+1, oz+3..oz+7 (NEVER stX-1 or oz+2!)
+      fill(stX, nextY, oz + 3, stX + 1, nextY, oz + 7, null);
+      // Solid landing floor at oz+2 & oz+8
+      fill(stX - 1, nextY, oz + 2, stX + 1, nextY, oz + 2, f === 2 ? 'stone' : 'wool_white');
       // 5 steps climbing North (-Z) from dz=7 (fy+1) to dz=3 (fy+5 = next floor!)
       for (let s = 0; s < FLOOR_H; s++) {
         const sz = oz + 7 - s;
         const sy = fy + 1 + s;
+        if (sy - 1 > fy) {
+          fill(stX, fy + 1, sz, stX + 1, sy - 1, sz, 'stone');
+        }
         set(stX, sy, sz, 'stairs_stone', 0);
         set(stX + 1, sy, sz, 'stairs_stone', 0);
         for (let hy = sy + 1; hy <= sy + 3; hy++) {
@@ -251,12 +258,21 @@ export function stampEmergencyBuildings(store) {
           set(stX + 1, hy, sz, null);
         }
       }
+      // Glass safety railings on next floor along West edge (stX-1, oz+3..oz+7) & South edge (oz+8) so nobody falls in!
+      if (f < 2) {
+        for (let dz = 3; dz <= 7; dz++) set(stX - 1, nextY + 1, oz + dz, 'glass');
+        set(stX, nextY + 1, oz + 8, 'glass');
+        set(stX + 1, nextY + 1, oz + 8, 'glass');
+      }
     }
-    // Rooftop stair kiosk glass cover so players emerge cleanly onto the helipad
+    // Rooftop stair kiosk glass enclosure with clean West exit doorway at the top landing (stX-1, oz+2)
     fill(stX - 1, roofY + 1, oz + 1, stX + 2, roofY + 3, oz + 8, 'glass');
     fill(stX, roofY + 1, oz + 2, stX + 1, roofY + 2, oz + 7, null);
-    set(stX, roofY + 1, oz + 8, null); set(stX, roofY + 2, oz + 8, null);
-    set(stX + 1, roofY + 1, oz + 8, null); set(stX + 1, roofY + 2, oz + 8, null);
+    // Open doorway on West side of top landing (stX-1, oz+2) facing the helipad!
+    set(stX - 1, roofY + 1, oz + 2, null);
+    set(stX - 1, roofY + 2, oz + 2, null);
+    set(stX - 1, roofY + 1, oz + 1, 'glass');
+    set(stX - 1, roofY + 2, oz + 1, 'glass');
 
     // 3. 1F Garage (Left: dx = 1..garageWidth) & 1F Lobby/Waiting Room (Right: dx = garageWidth+2..W-2)
     // Open wide garage front (South wall Z = oz+D-1) & dark asphalt garage floor
@@ -359,6 +375,50 @@ export function stampEmergencyBuildings(store) {
   buildPoliceCar(POLICE_ORIGIN.x + 2, POLICE_ORIGIN.y + 1, POLICE_ORIGIN.z + 8);
   buildPoliceCar(POLICE_ORIGIN.x + 8, POLICE_ORIGIN.y + 1, POLICE_ORIGIN.z + 8);
   addSign(POLICE_ORIGIN.x + 7, POLICE_ORIGIN.y + 4, POLICE_ORIGIN.z + 20, '🚓 경찰차 차고지 (2대)\n차 문을 우클릭해 열고 탑승 체험!', 2);
+
+  // Police Station 2F West Wing: Holding Cells / Jail (유치장 1호실 & 2호실, X = ox+1..ox+11, Z = oz+1..oz+9, Y = 43..47)
+  {
+    const px = POLICE_ORIGIN.x;
+    const py2 = POLICE_ORIGIN.y + 5; // 43 (2F floor slab)
+    const pz = POLICE_ORIGIN.z;
+    // Clear existing office desks in West wing and lay dark stone cell floor
+    fill(px + 1, py2 + 1, pz + 1, px + 12, py2 + 4, pz + 11, null);
+    fill(px + 1, py2, pz + 1, px + 11, py2, pz + 8, 'cobble');
+    // Thick stone back/side/divider walls for Cell #1 (dx=1..5) and Cell #2 (dx=7..11)
+    for (let y = py2 + 1; y <= py2 + 4; y++) {
+      for (let dz = 1; dz <= 8; dz++) {
+        set(px + 6, y, pz + dz, 'stone');   // Divider wall between Cell #1 & Cell #2
+        set(px + 11, y, pz + dz, 'stone');  // East enclosing wall of Jail
+      }
+      // Front prison bar wall at Z = pz + 8 (alternating obsidian iron bars + glass + iron doors!)
+      for (let dx = 1; dx <= 10; dx++) {
+        if (dx === 6) continue;
+        const isDoor = (dx === 3 || dx === 8);
+        if (isDoor && y <= py2 + 2) {
+          set(px + dx, y, pz + 8, 'door_iron_closed', 2);
+        } else if (y === py2 + 4) {
+          set(px + dx, y, pz + 8, 'stone');
+        } else {
+          // Vertical iron bar pattern (obsidian pillar / fence / glass)
+          set(px + dx, y, pz + 8, dx % 2 === 1 ? 'fence' : 'glass');
+        }
+      }
+    }
+    // Cell #1 interior (dx=1..5, dz=1..7): cot, toilet, lamp
+    set(px + 2, py2 + 1, pz + 2, 'furn_sofa', 2);
+    set(px + 4, py2 + 1, pz + 2, 'furn_toilet_closed', 2);
+    set(px + 3, py2 + 4, pz + 4, 'lamp');
+    // Cell #2 interior (dx=7..10, dz=1..7): cot, toilet, lamp
+    set(px + 8, py2 + 1, pz + 2, 'furn_sofa', 2);
+    set(px + 10, py2 + 1, pz + 2, 'furn_toilet_closed', 2);
+    set(px + 8, py2 + 4, pz + 4, 'lamp');
+    // Guard Desk & CCTV Monitor right outside the cells (Z = pz + 10..11)
+    set(px + 5, py2 + 1, pz + 11, 'furn_office_desk', 0);
+    set(px + 6, py2 + 1, pz + 11, 'furn_office_desk', 0);
+    set(px + 5, py2 + 1, pz + 12, 'furn_office_chair', 0);
+    set(px + 6, py2 + 2, pz + 11, 'furn_tv_screen', 2);
+    addSign(px + 6, py2 + 3, pz + 9, '⛓️ 행복경찰서 유치장\n1호실 · 2호실 구치실\n(철창문 우클릭으로 개폐)', 2);
+  }
   // Police Helipad Call Button & Sign
   set(POLICE_ORIGIN.x + 15, ROOF_Y + 1, POLICE_ORIGIN.z + 10, 'stone');
   set(POLICE_ORIGIN.x + 15, ROOF_Y + 2, POLICE_ORIGIN.z + 10, 'btn_blue', 1);

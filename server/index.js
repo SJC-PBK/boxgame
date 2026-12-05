@@ -128,7 +128,7 @@ const DEFAULT_WARP_BEACONS = [
   { x: 188, y: 39, z: 115, name: '🚒 행복소방서' }
 ];
 
-const SANDBOX_BUILD_VERSION = 'v9-subway-fix-warp-beacons';
+const SANDBOX_BUILD_VERSION = 'v10-emergency-stairs-jail';
 if (store.config.sandboxBuildVersion !== SANDBOX_BUILD_VERSION) {
   if (!store.config.sandboxBuildVersion) {
     const resC = stampCenterIntoSandbox(store, SANDBOX_CENTER_ORIGIN);
@@ -137,23 +137,22 @@ if (store.config.sandboxBuildVersion !== SANDBOX_BUILD_VERSION) {
     console.log(`[SandboxBuilds] Stamped 5F Semi-Basement Villa: ${resV.placed} blocks.`);
     stampSampleTrainLoop(store, trains);
   }
-  if (!['v6-celesville-mirror-elev', 'v7-seoul-subway-2stations', 'v8-police-fire-helipads'].includes(store.config.sandboxBuildVersion)) {
+  if (!['v6-celesville-mirror-elev', 'v7-seoul-subway-2stations', 'v8-police-fire-helipads', 'v9-subway-fix-warp-beacons'].includes(store.config.sandboxBuildVersion)) {
     const resApt = stampCelesvilleIntoSandbox(store, SANDBOX_CELESVILLE_ORIGIN);
     console.log(`[SandboxBuilds] Stamped 10F Woojin Celesville Apt at (${SANDBOX_CELESVILLE_ORIGIN.x}, ${SANDBOX_CELESVILLE_ORIGIN.y}, ${SANDBOX_CELESVILLE_ORIGIN.z}): ${resApt.placed} blocks.`);
   }
-  // Re-stamp Subway System (fixes ground entrance pit beside escalators!)
-  const subCount = stampSubwaySystem(store);
-  console.log(`[SubwaySystem] Re-stamped 2 underground Seoul Metro stations (entrance pit fixed): ${subCount} blocks.`);
-  if (store.config.sandboxBuildVersion !== 'v8-police-fire-helipads') {
-    const emgCount = stampEmergencyBuildings(store);
-    console.log(`[EmergencyBuildings] Stamped 3F Police Station & 3F Fire Station with garages, vehicles & helipads: ${emgCount} blocks.`);
+  if (store.config.sandboxBuildVersion !== 'v9-subway-fix-warp-beacons') {
+    const subCount = stampSubwaySystem(store);
+    console.log(`[SubwaySystem] Re-stamped 2 underground Seoul Metro stations (entrance pit fixed): ${subCount} blocks.`);
   }
-  // Install invisible admin-only Warp Beacons at all major landmarks!
+  // Re-stamp Police & Fire Stations (fixes stairwell gaps + adds 2F Police Holding Cells / Jail!)
+  const emgCount = stampEmergencyBuildings(store);
+  console.log(`[EmergencyBuildings] Re-stamped Police & Fire Stations (stairs fixed + 2F Jail added): ${emgCount} blocks.`);
+  // Ensure invisible admin-only Warp Beacons are present at all major landmarks!
   for (const wb of DEFAULT_WARP_BEACONS) {
     store.setBlock(wb.x, wb.y, wb.z, 'warp_beacon', 'System');
     store.setWarpBeacon(wb.x, wb.y, wb.z, wb.name, 'System');
   }
-  console.log(`[WarpBeacons] Installed ${DEFAULT_WARP_BEACONS.length} landmark warp beacons.`);
   store.config.sandboxBuildVersion = SANDBOX_BUILD_VERSION;
   store.saveNow('config');
 }
