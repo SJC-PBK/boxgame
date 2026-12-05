@@ -120,7 +120,7 @@ const SANDBOX_CENTER_PYLON = getSandboxCenterPylon(store);
 const DEFAULT_WARP_BEACONS = [
   { x: 0,   y: 37, z: 0,   name: '🏛️ 중앙 광장' },
   { x: 57,  y: 37, z: 23,  name: '🏢 우진셀레스빌' },
-  { x: -71, y: 37, z: -45, name: '🏠 삼성시티빌' },
+  { x: -50, y: 37, z: -48, name: '🏠 삼성시티빌' },
   { x: -50, y: 35, z: 94,  name: '🏫 행복플러스센터' },
   { x: 110, y: 37, z: -61, name: '🚇 1역 초원중앙역' },
   { x: 195, y: 37, z: -61, name: '🚇 2역 설원파크역' },
@@ -128,7 +128,7 @@ const DEFAULT_WARP_BEACONS = [
   { x: 188, y: 39, z: 115, name: '🚒 행복소방서' }
 ];
 
-const SANDBOX_BUILD_VERSION = 'v12-celesville-elev-58-37-48';
+const SANDBOX_BUILD_VERSION = 'v13-fix-cityville-beacon';
 if (store.config.sandboxBuildVersion !== SANDBOX_BUILD_VERSION) {
   if (!store.config.sandboxBuildVersion) {
     const resC = stampCenterIntoSandbox(store, SANDBOX_CENTER_ORIGIN);
@@ -137,26 +137,31 @@ if (store.config.sandboxBuildVersion !== SANDBOX_BUILD_VERSION) {
     console.log(`[SandboxBuilds] Stamped 5F Semi-Basement Villa: ${resV.placed} blocks.`);
     stampSampleTrainLoop(store, trains);
   }
-  if (!['v6-celesville-mirror-elev', 'v7-seoul-subway-2stations', 'v8-police-fire-helipads', 'v9-subway-fix-warp-beacons', 'v10-emergency-stairs-jail', 'v11-fire-stairs-open'].includes(store.config.sandboxBuildVersion)) {
+  if (!['v6-celesville-mirror-elev', 'v7-seoul-subway-2stations', 'v8-police-fire-helipads', 'v9-subway-fix-warp-beacons', 'v10-emergency-stairs-jail', 'v11-fire-stairs-open', 'v12-celesville-elev-58-37-48'].includes(store.config.sandboxBuildVersion)) {
     const resApt = stampCelesvilleIntoSandbox(store, SANDBOX_CELESVILLE_ORIGIN);
     console.log(`[SandboxBuilds] Stamped 10F Woojin Celesville Apt at (${SANDBOX_CELESVILLE_ORIGIN.x}, ${SANDBOX_CELESVILLE_ORIGIN.y}, ${SANDBOX_CELESVILLE_ORIGIN.z}): ${resApt.placed} blocks.`);
   }
-  if (!['v9-subway-fix-warp-beacons', 'v10-emergency-stairs-jail', 'v11-fire-stairs-open'].includes(store.config.sandboxBuildVersion)) {
+  if (!['v9-subway-fix-warp-beacons', 'v10-emergency-stairs-jail', 'v11-fire-stairs-open', 'v12-celesville-elev-58-37-48'].includes(store.config.sandboxBuildVersion)) {
     const subCount = stampSubwaySystem(store);
     console.log(`[SubwaySystem] Re-stamped 2 underground Seoul Metro stations (entrance pit fixed): ${subCount} blocks.`);
   }
-  if (!['v10-emergency-stairs-jail', 'v11-fire-stairs-open'].includes(store.config.sandboxBuildVersion)) {
+  if (!['v10-emergency-stairs-jail', 'v11-fire-stairs-open', 'v12-celesville-elev-58-37-48'].includes(store.config.sandboxBuildVersion)) {
     const emgCount = stampEmergencyBuildings(store);
     console.log(`[EmergencyBuildings] Stamped Police & Fire Stations: ${emgCount} blocks.`);
   }
-  // Apply surgical Celesville update: move elevator to (58,37,48) + rotate 3F 90° (Left=301호, Right=302호) preserving user's 1F->3F stairs!
-  const celUpdated = applyCelesvilleElevatorAnd3FUpdate(store);
-  console.log(`[CelesvilleUpdate] Moved elevator to (58,37,48) & rotated 3F (Left=301호, Right=302호): ${celUpdated} blocks.`);
-  // Ensure invisible admin-only Warp Beacons are present at all major landmarks!
+  if (store.config.sandboxBuildVersion !== 'v12-celesville-elev-58-37-48') {
+    const celUpdated = applyCelesvilleElevatorAnd3FUpdate(store);
+    console.log(`[CelesvilleUpdate] Moved elevator to (58,37,48) & rotated 3F (Left=301호, Right=302호): ${celUpdated} blocks.`);
+  }
+  // Remove old misplaced Samsung Cityville beacon (-71,37,-45) that was stuck inside wall!
+  if (store.getBlock(-71, 37, -45) === 'warp_beacon') store.setBlock(-71, 37, -45, null, 'System');
+  store.removeWarpBeacon(-71, 37, -45);
+  // Ensure invisible admin-only Warp Beacons are present at all major landmarks (clear open ground)!
   for (const wb of DEFAULT_WARP_BEACONS) {
     store.setBlock(wb.x, wb.y, wb.z, 'warp_beacon', 'System');
     store.setWarpBeacon(wb.x, wb.y, wb.z, wb.name, 'System');
   }
+  console.log('[WarpBeacons] Moved Samsung Cityville warp beacon to open entrance (-50, 37, -48).');
   store.config.sandboxBuildVersion = SANDBOX_BUILD_VERSION;
   store.saveNow('config');
 }
@@ -3607,7 +3612,7 @@ wss.on('connection', (ws) => {
       case 'chat': {
         const text = String(msg.text || '').trim().slice(0, 200);
         if (!text) return;
-        if (text === '/관리자' || text === '/관리자모드') {
+        if (text === '/관리자' || text === '/관리자모드' || text === '/admin') {
           // 비밀번호 없이 누구나 관리자 전환 (2026-11-24 pbk 결정 — 게임 데이터 가치 낮음)
           player.isAdmin = true;
           send(ws, { type: 'admin_status', isAdmin: true });

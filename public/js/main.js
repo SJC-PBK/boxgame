@@ -10,7 +10,7 @@ import { SoundEngine } from './sound.js?v=20261205a';
 import { AnimalRenderer } from './animals.js';
 import { WorldExtras } from './worldExtras.js?v=20261205d';
 import { TouchControls } from './touchControls.js?v=20261128b';
-import { GameUI } from './ui.js?v=20261205g';
+import { GameUI } from './ui.js?v=20261205i';
 import { getBiomeAt, getBiomeLabel } from '../shared/terrainGen.js';
 
 // Global contextmenu suppression (fixes right-click browser menu when opening chests/furnaces!)
@@ -1878,6 +1878,13 @@ window.addEventListener('keydown', (e) => {
   if (tag === 'INPUT' || tag === 'TEXTAREA') return;
 
   if (e.code === 'KeyT' || e.code === 'Enter') { e.preventDefault(); ui.openChat(); return; }
+  if (e.code === 'Slash') {
+    e.preventDefault();
+    ui.openChat();
+    const ci = document.getElementById('chat-input');
+    if (ci && !ci.value) ci.value = '/';
+    return;
+  }
   if (e.code === 'Comma') { e.preventDefault(); ui.toggleModal('modal-bag'); return; }
   if (e.code === 'Period') { e.preventDefault(); ui.toggleModal('modal-craft'); return; }
   if (e.code === 'KeyE') { e.preventDefault(); ui.toggleModal('modal-emote'); return; }

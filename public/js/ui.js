@@ -1115,7 +1115,7 @@ export class GameUI {
         'train_engine', 'train_car'
       ],
       특수: [
-        ...(this.isAdmin ? ['protect_beacon', 'stealth_beacon', 'npc_beacon'] : []),
+        ...(this.isAdmin ? ['protect_beacon', 'stealth_beacon', 'npc_beacon', 'warp_beacon'] : []),
         'tnt', 'flatten_bomb', 'fill_bomb', 'water_bomb', 'fuse', 'detonator',
         'portal', 'jumppad', 'sapling', 'wheat_seeds'
       ]
@@ -1125,7 +1125,7 @@ export class GameUI {
       ? (this.supplyCat && this.supplyCat !== '전체' && supplyGroups[this.supplyCat]
           ? supplyGroups[this.supplyCat]
           : [
-              ...(this.isAdmin ? ['protect_beacon', 'stealth_beacon', 'npc_beacon'] : []),
+              ...(this.isAdmin ? ['protect_beacon', 'stealth_beacon', 'npc_beacon', 'warp_beacon'] : []),
               ...supplyGroups.건축,
               ...supplyGroups.문계단,
               ...supplyGroups.가구,
