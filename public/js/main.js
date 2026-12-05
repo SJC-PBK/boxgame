@@ -145,7 +145,7 @@ let miningElapsed = 0;
 let miningDuration = 0.5;
 let hitSoundTimer = 0;
 
-const PLAYER_RADIUS = 0.28;
+const PLAYER_RADIUS = 0.22;
 const PLAYER_HEIGHT = 1.72;
 const EYE_HEIGHT = 1.54;
 const keys = new Set();

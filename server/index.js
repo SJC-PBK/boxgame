@@ -2137,11 +2137,13 @@ wss.on('connection', (ws) => {
         if (!next) return;
         const changes = [{ x, y, z, block: next }];
         targetStore.setBlock(x, y, z, next);
-        // Sync paired top or bottom half of 1x2 door
-        if (targetStore.inBounds(x, y + 1, z) && targetStore.getBlock(x, y + 1, z) === cur) {
+        // Sync paired top or bottom half of 1x2 door (even if previously out-of-sync!)
+        const upBlk = targetStore.inBounds(x, y + 1, z) ? targetStore.getBlock(x, y + 1, z) : null;
+        const dnBlk = targetStore.inBounds(x, y - 1, z) ? targetStore.getBlock(x, y - 1, z) : null;
+        if (upBlk === cur || upBlk === next) {
           targetStore.setBlock(x, y + 1, z, next);
           changes.push({ x, y: y + 1, z, block: next });
-        } else if (targetStore.inBounds(x, y - 1, z) && targetStore.getBlock(x, y - 1, z) === cur) {
+        } else if (dnBlk === cur || dnBlk === next) {
           targetStore.setBlock(x, y - 1, z, next);
           changes.push({ x, y: y - 1, z, block: next });
         }
