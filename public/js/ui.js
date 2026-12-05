@@ -1627,9 +1627,9 @@ export class GameUI {
           { label: '🏛️ 광장',       x: 0.5,   y: 37.2, z: 0.5,   accent: true },
           { label: '🚇 1역 초원중앙', x: 110.5, y: 37.2, z: -61.5, accent: true },
           { label: '🚇 2역 설원파크', x: 195.5, y: 37.2, z: -61.5, accent: true },
-          { label: '🏢 셀레스빌',   x: 57.5,  y: 37.2, z: 23.5,  accent: true },
-          { label: '⛏️ 광산',       x: -21.5, y: 8.2,  z: -8.5,  accent: false },
-          { label: '🌾 농장',       x: 8.5,   y: 37.2, z: -2.5,  accent: false }
+          { label: '🚓 경찰서',      x: 121.5, y: 39.2, z: 115.5, accent: true },
+          { label: '🚒 소방서',      x: 188.5, y: 39.2, z: 115.5, accent: true },
+          { label: '🏢 셀레스빌',    x: 57.5,  y: 37.2, z: 23.5,  accent: false }
         ];
       }
       for (const w of warps) {

@@ -22,6 +22,9 @@ import {
 import {
   stampSubwaySystem, SUBWAY_ELEVATOR_CONFIGS, SubwayController
 } from './subwaySystem.js';
+import {
+  stampEmergencyBuildings, EMERGENCY_HELI_CONFIGS
+} from './emergencyBuildings.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -114,7 +117,7 @@ const SANDBOX_CENTER_PYLON = getSandboxCenterPylon(store);
 
 // Auto-stamp Happiness Plus Center clone (-75, 34, 94) and 5F Semi-Basement Villa (-78, 36, -45) into Sandbox once
 // Bump version marker when layout changes so live server re-stamps automatically on restart!
-const SANDBOX_BUILD_VERSION = 'v7-seoul-subway-2stations';
+const SANDBOX_BUILD_VERSION = 'v8-police-fire-helipads';
 if (store.config.sandboxBuildVersion !== SANDBOX_BUILD_VERSION) {
   if (!store.config.sandboxBuildVersion) {
     const resC = stampCenterIntoSandbox(store, SANDBOX_CENTER_ORIGIN);
@@ -123,12 +126,16 @@ if (store.config.sandboxBuildVersion !== SANDBOX_BUILD_VERSION) {
     console.log(`[SandboxBuilds] Stamped 5F Semi-Basement Villa: ${resV.placed} blocks.`);
     stampSampleTrainLoop(store, trains);
   }
-  if (store.config.sandboxBuildVersion !== 'v6-celesville-mirror-elev') {
+  if (store.config.sandboxBuildVersion !== 'v6-celesville-mirror-elev' && store.config.sandboxBuildVersion !== 'v7-seoul-subway-2stations') {
     const resApt = stampCelesvilleIntoSandbox(store, SANDBOX_CELESVILLE_ORIGIN);
     console.log(`[SandboxBuilds] Stamped 10F Woojin Celesville Apt at (${SANDBOX_CELESVILLE_ORIGIN.x}, ${SANDBOX_CELESVILLE_ORIGIN.y}, ${SANDBOX_CELESVILLE_ORIGIN.z}): ${resApt.placed} blocks.`);
   }
-  const subCount = stampSubwaySystem(store);
-  console.log(`[SubwaySystem] Stamped 2 underground Seoul Metro stations, twin tunnels & depot: ${subCount} blocks.`);
+  if (store.config.sandboxBuildVersion !== 'v7-seoul-subway-2stations') {
+    const subCount = stampSubwaySystem(store);
+    console.log(`[SubwaySystem] Stamped 2 underground Seoul Metro stations, twin tunnels & depot: ${subCount} blocks.`);
+  }
+  const emgCount = stampEmergencyBuildings(store);
+  console.log(`[EmergencyBuildings] Stamped 3F Police Station & 3F Fire Station with garages, vehicles & helipads: ${emgCount} blocks.`);
   store.config.sandboxBuildVersion = SANDBOX_BUILD_VERSION;
   store.saveNow('config');
 }
@@ -364,20 +371,21 @@ function getCelesvilleElevatorPayload() {
   };
 }
 
-// Accessible 3-Stop Elevators for Subway Station 1 & Station 2 (1: B2 승강장, 2: B1 대합실, 3: 지상 1F)
+// Accessible 3-Stop Elevators for Subway Station 1 & Station 2 + Rooftop Police & Fire Helicopters!
 const subwayElevators = new Map();
-for (const cfg of SUBWAY_ELEVATOR_CONFIGS) {
+for (const cfg of [...SUBWAY_ELEVATOR_CONFIGS, ...EMERGENCY_HELI_CONFIGS]) {
+  const startIdx = cfg.kind === 'helicopter' ? 0 : 2; // Helis start landed on Roof (floor 1); Subway elevs start at Ground 1F (floor 3)
   subwayElevators.set(cfg.id, {
     id: cfg.id,
     config: cfg,
-    floor: 3, // Starts at Ground 1F (y=36)
-    targetFloor: 3,
-    startY: cfg.floors[2].y,
-    targetY: cfg.floors[2].y,
+    floor: cfg.floors[startIdx].floor,
+    targetFloor: cfg.floors[startIdx].floor,
+    startY: cfg.floors[startIdx].y,
+    targetY: cfg.floors[startIdx].y,
     startTime: 0,
     durationMs: 0,
     moving: false,
-    doorsOpenFloor: 3,
+    doorsOpenFloor: cfg.kind === 'helicopter' ? 0 : cfg.floors[startIdx].floor,
     timer: null
   });
 }
@@ -402,6 +410,7 @@ function getAllSandboxElevators() {
   ];
 }
 function setSubwayElevatorDoors(el, floorNum, open) {
+  if (el.config.kind === 'helicopter' || !Array.isArray(el.config.doorZs)) return;
   const fDef = el.config.floors.find(f => f.floor === floorNum);
   if (!fDef) return;
   const blockId = open ? 'door_iron_open' : 'door_iron_closed';
@@ -437,9 +446,9 @@ function callSubwayElevator(elevId, targetFloor, callerNick, callerWs) {
     setSubwayElevatorDoors(el, el.doorsOpenFloor, false);
     el.doorsOpenFloor = 0;
   }
-  const fromDef = el.config.floors.find(f => f.floor === el.floor) || el.config.floors[2];
+  const fromDef = el.config.floors.find(f => f.floor === el.floor) || el.config.floors[0];
   const distFloors = Math.abs(targetFloor - el.floor);
-  const durationMs = 1500 + distFloors * 900;
+  const durationMs = el.config.kind === 'helicopter' ? 4200 : (1500 + distFloors * 900);
   el.targetFloor = targetFloor;
   el.startY = fromDef.y;
   el.targetY = fDef.y;
@@ -2550,7 +2559,11 @@ wss.on('connection', (ws) => {
         }
         for (const el of subwayElevators.values()) {
           if (x === el.config.buttonX && z === el.config.buttonZ) {
-            callSubwayElevator(el.id, getSubwayElevFloorByY(el, y), player.nickname, ws);
+            if (el.config.kind === 'helicopter') {
+              callSubwayElevator(el.id, el.floor === 1 ? 2 : 1, player.nickname, ws);
+            } else {
+              callSubwayElevator(el.id, getSubwayElevFloorByY(el, y), player.nickname, ws);
+            }
             return;
           }
         }

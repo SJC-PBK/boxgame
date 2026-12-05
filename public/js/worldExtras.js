@@ -682,7 +682,7 @@ export class WorldExtras {
       }
     }
 
-    this._updateElevator();
+    this._updateElevator(dt);
     this._updateTrains(dt);
     this._updateEvacuees(dt);
     // Subtle typing / idle animation for staff NPCs
@@ -705,8 +705,109 @@ export class WorldExtras {
     }
   }
 
-  // ---- Real Animated 3D Elevator Cabs (Supports multiple elevators simultaneously: Center, Celesville, Subway Stations!) ----
+  // ---- Real Animated 3D Elevator Cabs & Rooftop Helicopters (Center, Celesville, Subway Stations, Police/Fire Helis!) ----
+  _buildHelicopterMesh(cfg) {
+    const g = new THREE.Group();
+    const cx = (cfg.minX + cfg.maxX) * 0.5;
+    const cz = (cfg.minZ + cfg.maxZ) * 0.5;
+    const isFire = cfg.theme === 'fire';
+    const primaryCol = isFire ? 0xdc2626 : 0x1d4ed8;
+    const accentCol  = isFire ? 0xfacc15 : 0xf8fafc;
+
+    const bodyMat   = new THREE.MeshStandardMaterial({ color: primaryCol, metalness: 0.35, roughness: 0.35 });
+    const accentMat = new THREE.MeshStandardMaterial({ color: accentCol, metalness: 0.25, roughness: 0.4 });
+    const darkMat   = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.35 });
+    const glassMat  = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.48, roughness: 0.1 });
+    const floorMat  = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.4, roughness: 0.5 });
+
+    // Landing skids (sit flush at local y=1.02 so players step straight onto cabin floor y=1.0!)
+    for (const sx of [-1.45, 1.45]) {
+      const skid = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 4.2), darkMat);
+      skid.position.set(cx + sx, 1.07, cz);
+      g.add(skid);
+    }
+    // Cabin floor deck (top flush at y = 1.005)
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.18, 3.6), floorMat);
+    deck.position.set(cx, 0.91, cz);
+    g.add(deck);
+
+    // Front nose & cockpit windshield (+Z forward)
+    const nose = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.0, 1.2), bodyMat);
+    nose.position.set(cx, 1.5, cz + 2.0);
+    const noseStripe = new THREE.Mesh(new THREE.BoxGeometry(2.56, 0.25, 1.24), accentMat);
+    noseStripe.position.set(cx, 1.35, cz + 2.0);
+    const windshield = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.25, 0.18), glassMat);
+    windshield.position.set(cx, 2.55, cz + 1.85);
+    windshield.rotation.x = -0.32;
+    g.add(nose, noseStripe, windshield);
+
+    // Rear cabin bulkhead & ceiling canopy (open sides for walk-in boarding & 360° scenic view!)
+    const rearWall = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.2, 0.35), bodyMat);
+    rearWall.position.set(cx, 2.1, cz - 1.7);
+    const rearStripe = new THREE.Mesh(new THREE.BoxGeometry(2.66, 0.35, 0.38), accentMat);
+    rearStripe.position.set(cx, 1.8, cz - 1.7);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.32, 3.7), bodyMat);
+    roof.position.set(cx, 3.35, cz);
+    const roofAccent = new THREE.Mesh(new THREE.BoxGeometry(2.74, 0.14, 3.74), accentMat);
+    roofAccent.position.set(cx, 3.18, cz);
+    // Corner pillars
+    for (const px of [-1.25, 1.25]) {
+      const pFront = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.2, 0.18), darkMat);
+      pFront.position.set(cx + px, 2.1, cz + 1.65);
+      g.add(pFront);
+    }
+    // Interior pilot seats
+    for (const sx of [-0.65, 0.65]) {
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.5, 0.55), darkMat);
+      seat.position.set(cx + sx, 1.25, cz + 1.0);
+      g.add(seat);
+    }
+    g.add(rearWall, rearStripe, roof, roofAccent);
+
+    // Emergency strobe beacons on roof
+    const strobeL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, 0.32), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+    strobeL.position.set(cx - 0.75, 3.6, cz + 1.3);
+    const strobeR = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, 0.32), new THREE.MeshBasicMaterial({ color: isFire ? 0xfacc15 : 0x3b82f6 }));
+    strobeR.position.set(cx + 0.75, 3.6, cz + 1.3);
+    g.add(strobeL, strobeR);
+
+    // Tail boom & vertical tail fin (-Z rear)
+    const tailBoom = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.65, 4.0), bodyMat);
+    tailBoom.position.set(cx, 2.35, cz - 3.7);
+    const tailStripe = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.22, 4.0), accentMat);
+    tailStripe.position.set(cx, 2.35, cz - 3.7);
+    const tailFin = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.65, 0.95), bodyMat);
+    tailFin.position.set(cx, 2.95, cz - 5.5);
+    g.add(tailBoom, tailStripe, tailFin);
+
+    // Spinning Tail Rotor
+    const tailRotor = new THREE.Group();
+    tailRotor.position.set(cx + 0.25, 3.15, cz - 5.6);
+    const tBlade1 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.35, 0.16), darkMat);
+    const tBlade2 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.16, 1.35), darkMat);
+    tailRotor.add(tBlade1, tBlade2);
+    g.add(tailRotor);
+
+    // Main Rotor Mast & Spinning 4-Blade Main Rotor
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.75, 8), darkMat);
+    mast.position.set(cx, 3.85, cz);
+    const mainRotor = new THREE.Group();
+    mainRotor.position.set(cx, 4.22, cz);
+    const blade1 = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.08, 0.28), darkMat);
+    const blade2 = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.08, 8.2), darkMat);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.22, 10), accentMat);
+    mainRotor.add(blade1, blade2, hub);
+    g.add(mast, mainRotor);
+
+    g.userData.isHelicopter = true;
+    g.userData.mainRotor = mainRotor;
+    g.userData.tailRotor = tailRotor;
+    this.scene.add(g);
+    return g;
+  }
+
   _buildElevatorCab(cfg) {
+    if (cfg.kind === 'helicopter') return this._buildHelicopterMesh(cfg);
     const g = new THREE.Group();
     const w = cfg.maxX - cfg.minX;
     const d = cfg.maxZ - cfg.minZ;
@@ -792,10 +893,10 @@ export class WorldExtras {
       receivedAt: performance.now()
     };
     if (!this._activeElevId) this._activeElevId = id;
-    this._updateElevator();
+    this._updateElevator(dt);
   }
 
-  _updateElevator() {
+  _updateElevator(dt = 0.016) {
     if (!this._elevators || this._elevators.size === 0) return;
     const now = performance.now();
     for (const entry of this._elevators.values()) {
@@ -810,6 +911,12 @@ export class WorldExtras {
       }
       entry.currentY = y;
       entry.group.position.y = y;
+      if (entry.group.userData?.isHelicopter) {
+        const airborne = s.moving || s.floor > 1;
+        const spinSpd = airborne ? 15.0 : 1.4;
+        if (entry.group.userData.mainRotor) entry.group.userData.mainRotor.rotation.y += spinSpd * dt;
+        if (entry.group.userData.tailRotor) entry.group.userData.tailRotor.rotation.x += (spinSpd * 1.4) * dt;
+      }
     }
   }
 
@@ -842,6 +949,10 @@ export class WorldExtras {
     for (const entry of this._elevators.values()) {
       const c = entry.state?.config;
       if (!c) continue;
+      if (c.kind === 'helicopter') {
+        const cy = entry.currentY ?? entry.state.targetY;
+        if (pos.y < cy - 1.5 || pos.y > cy + 4.5) continue;
+      }
       if (pos.x >= c.minX - 0.1 && pos.x <= c.maxX + 0.1 &&
           pos.z >= c.minZ - 0.1 && pos.z <= c.maxZ + 0.15) {
         this._activeElevId = entry.id;
@@ -856,6 +967,10 @@ export class WorldExtras {
     for (const entry of this._elevators.values()) {
       const c = entry.state?.config;
       if (!c) continue;
+      if (c.kind === 'helicopter') {
+        const cy = entry.currentY ?? entry.state.targetY;
+        if (pos.y < cy - 2.0 || pos.y > cy + 5.0) continue;
+      }
       if (pos.x >= c.minX - 2.6 && pos.x <= c.maxX + 2.6 &&
           pos.z >= c.minZ - 2.6 && pos.z <= c.maxZ + 2.6) {
         this._activeElevId = entry.id;
