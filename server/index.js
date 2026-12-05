@@ -19,6 +19,9 @@ import {
   stampCenterIntoSandbox, stampVillaIntoSandbox, propagateVillaFrom402, stampSampleTrainLoop, stampCelesvilleIntoSandbox, getSandboxCenterPylon,
   SANDBOX_CENTER_ORIGIN, SANDBOX_VILLA_ORIGIN, SANDBOX_VILLA_BOUNDS, SANDBOX_CELESVILLE_ORIGIN
 } from './sandboxBuilds.js';
+import {
+  stampSubwaySystem, SUBWAY_ELEVATOR_CONFIGS, SubwayController
+} from './subwaySystem.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -111,7 +114,7 @@ const SANDBOX_CENTER_PYLON = getSandboxCenterPylon(store);
 
 // Auto-stamp Happiness Plus Center clone (-75, 34, 94) and 5F Semi-Basement Villa (-78, 36, -45) into Sandbox once
 // Bump version marker when layout changes so live server re-stamps automatically on restart!
-const SANDBOX_BUILD_VERSION = 'v6-celesville-mirror-elev';
+const SANDBOX_BUILD_VERSION = 'v7-seoul-subway-2stations';
 if (store.config.sandboxBuildVersion !== SANDBOX_BUILD_VERSION) {
   if (!store.config.sandboxBuildVersion) {
     const resC = stampCenterIntoSandbox(store, SANDBOX_CENTER_ORIGIN);
@@ -120,11 +123,18 @@ if (store.config.sandboxBuildVersion !== SANDBOX_BUILD_VERSION) {
     console.log(`[SandboxBuilds] Stamped 5F Semi-Basement Villa: ${resV.placed} blocks.`);
     stampSampleTrainLoop(store, trains);
   }
-  const resApt = stampCelesvilleIntoSandbox(store, SANDBOX_CELESVILLE_ORIGIN);
-  console.log(`[SandboxBuilds] Stamped 10F Woojin Celesville Apt at (${SANDBOX_CELESVILLE_ORIGIN.x}, ${SANDBOX_CELESVILLE_ORIGIN.y}, ${SANDBOX_CELESVILLE_ORIGIN.z}): ${resApt.placed} blocks.`);
+  if (store.config.sandboxBuildVersion !== 'v6-celesville-mirror-elev') {
+    const resApt = stampCelesvilleIntoSandbox(store, SANDBOX_CELESVILLE_ORIGIN);
+    console.log(`[SandboxBuilds] Stamped 10F Woojin Celesville Apt at (${SANDBOX_CELESVILLE_ORIGIN.x}, ${SANDBOX_CELESVILLE_ORIGIN.y}, ${SANDBOX_CELESVILLE_ORIGIN.z}): ${resApt.placed} blocks.`);
+  }
+  const subCount = stampSubwaySystem(store);
+  console.log(`[SubwaySystem] Stamped 2 underground Seoul Metro stations, twin tunnels & depot: ${subCount} blocks.`);
   store.config.sandboxBuildVersion = SANDBOX_BUILD_VERSION;
   store.saveNow('config');
 }
+
+// Automated 6-car Seoul Metro Line-2 Train & PSD Controller (2-minute cycle)
+const subwayCtrl = new SubwayController(store, trains, (msg, exclude, world) => broadcast(msg, exclude, world));
 
 // Track placed automatic railway crossing gates (rail_gate_open / rail_gate_closed) for O(1) proximity sensing
 const railGateKeys = new Set();
@@ -132,9 +142,11 @@ for (const [k, v] of store.deltas.entries()) {
   if (v === 'rail_gate_open' || v === 'rail_gate_closed') railGateKeys.add(k);
 }
 
-// 10Hz real-time Train Physics, Action-Card, Auto Crossing Gate & Animal Push Tick Loop
+// 10Hz real-time Train Physics, Automated Subway, Action-Card, Auto Crossing Gate & Animal Push Tick Loop
 setInterval(() => {
-  const { anyMoved, events, switchChanges } = trains.tick(0.1);
+  const subwayMoved = subwayCtrl.tick();
+  const { anyMoved: manualMoved, events, switchChanges } = trains.tick(0.1);
+  const anyMoved = manualMoved || subwayMoved;
   if (switchChanges && switchChanges.length > 0) {
     broadcast({ type: 'blocks_batch', changes: switchChanges, by: 'TrainSwitch' }, null, 'sandbox');
   }
@@ -339,6 +351,7 @@ const celesvilleElevator = {
 };
 function getCelesvilleElevatorPayload() {
   return {
+    id: 'celesville',
     config: CELESVILLE_ELEV_CONFIG,
     floor: celesvilleElevator.floor,
     targetFloor: celesvilleElevator.targetFloor,
@@ -349,6 +362,111 @@ function getCelesvilleElevatorPayload() {
     moving: celesvilleElevator.moving,
     doorsOpenFloor: celesvilleElevator.doorsOpenFloor
   };
+}
+
+// Accessible 3-Stop Elevators for Subway Station 1 & Station 2 (1: B2 승강장, 2: B1 대합실, 3: 지상 1F)
+const subwayElevators = new Map();
+for (const cfg of SUBWAY_ELEVATOR_CONFIGS) {
+  subwayElevators.set(cfg.id, {
+    id: cfg.id,
+    config: cfg,
+    floor: 3, // Starts at Ground 1F (y=36)
+    targetFloor: 3,
+    startY: cfg.floors[2].y,
+    targetY: cfg.floors[2].y,
+    startTime: 0,
+    durationMs: 0,
+    moving: false,
+    doorsOpenFloor: 3,
+    timer: null
+  });
+}
+function getSubwayElevatorPayload(el) {
+  return {
+    id: el.id,
+    config: el.config,
+    floor: el.floor,
+    targetFloor: el.targetFloor,
+    startY: el.startY,
+    targetY: el.targetY,
+    elapsedMs: el.moving ? Math.max(0, Date.now() - el.startTime) : 0,
+    durationMs: el.durationMs,
+    moving: el.moving,
+    doorsOpenFloor: el.doorsOpenFloor
+  };
+}
+function getAllSandboxElevators() {
+  return [
+    getCelesvilleElevatorPayload(),
+    ...[...subwayElevators.values()].map(getSubwayElevatorPayload)
+  ];
+}
+function setSubwayElevatorDoors(el, floorNum, open) {
+  const fDef = el.config.floors.find(f => f.floor === floorNum);
+  if (!fDef) return;
+  const blockId = open ? 'door_iron_open' : 'door_iron_closed';
+  const changes = [];
+  for (const dz of el.config.doorZs) {
+    for (const dy of [1, 2]) {
+      const x = el.config.doorX;
+      const y = fDef.y + dy;
+      store.setBlock(x, y, dz, blockId, 'Elevator');
+      store.setFacing(x, y, dz, el.config.doorFacing ?? 1);
+      changes.push({ x, y, z: dz, block: blockId, facing: el.config.doorFacing ?? 1 });
+    }
+  }
+  broadcast({ type: 'blocks_batch', changes, by: 'Elevator' }, null, 'sandbox');
+}
+function callSubwayElevator(elevId, targetFloor, callerNick, callerWs) {
+  const el = subwayElevators.get(elevId);
+  if (!el) return;
+  const fDef = el.config.floors.find(f => f.floor === targetFloor);
+  if (!fDef) return;
+  if (el.moving) {
+    const tgtLabel = el.config.floors.find(f => f.floor === el.targetFloor)?.label || `${el.targetFloor}F`;
+    if (callerWs) send(callerWs, { type: 'toast', level: 'info', text: `♿ 엘리베이터가 [${tgtLabel}](으)로 이동 중입니다.` });
+    return;
+  }
+  if (el.floor === targetFloor) {
+    setSubwayElevatorDoors(el, targetFloor, true);
+    el.doorsOpenFloor = targetFloor;
+    broadcast({ type: 'elevator_state', elevator: getSubwayElevatorPayload(el), chime: true }, null, 'sandbox');
+    return;
+  }
+  if (el.doorsOpenFloor) {
+    setSubwayElevatorDoors(el, el.doorsOpenFloor, false);
+    el.doorsOpenFloor = 0;
+  }
+  const fromDef = el.config.floors.find(f => f.floor === el.floor) || el.config.floors[2];
+  const distFloors = Math.abs(targetFloor - el.floor);
+  const durationMs = 1500 + distFloors * 900;
+  el.targetFloor = targetFloor;
+  el.startY = fromDef.y;
+  el.targetY = fDef.y;
+  el.startTime = Date.now();
+  el.durationMs = durationMs;
+  el.moving = true;
+  broadcast({ type: 'elevator_state', elevator: getSubwayElevatorPayload(el), chime: false }, null, 'sandbox');
+  if (el.timer) clearTimeout(el.timer);
+  el.timer = setTimeout(() => {
+    el.timer = null;
+    el.floor = targetFloor;
+    el.startY = fDef.y;
+    el.targetY = fDef.y;
+    el.moving = false;
+    el.doorsOpenFloor = targetFloor;
+    setSubwayElevatorDoors(el, targetFloor, true);
+    broadcast({ type: 'elevator_state', elevator: getSubwayElevatorPayload(el), chime: true }, null, 'sandbox');
+  }, durationMs);
+}
+function getSubwayElevFloorByY(el, y) {
+  let best = el.config.floors[0];
+  let bestD = Infinity;
+  for (const f of el.config.floors) {
+    const d = Math.abs(y - (f.y + 1));
+    if (d < bestD) { bestD = d; best = f; }
+  }
+  return best.floor;
 }
 function setCelesvilleElevatorDoors(floorNum, open) {
   const fDef = CELESVILLE_ELEV_CONFIG.floors.find(f => f.floor === floorNum);
@@ -1093,6 +1211,7 @@ wss.on('connection', (ws) => {
         beacons: isStaticZone ? {} : store.beacons,
         facings: worldMode === 'job' ? {} : (worldMode === 'center' ? centerWorld.facings : store.facings),
         elevator: worldMode === 'center' ? getCenterElevatorPayload() : (worldMode === 'sandbox' ? getCelesvilleElevatorPayload() : null),
+        elevators: worldMode === 'sandbox' ? getAllSandboxElevators() : null,
         centerPylon: worldMode === 'center' ? store.centerPylon : (worldMode === 'sandbox' ? SANDBOX_CENTER_PYLON : null),
         centerNpcs: getNpcsForWorld(worldMode),
         trains: worldMode === 'sandbox' ? trains.serializeAll() : [],
@@ -1896,6 +2015,14 @@ wss.on('connection', (ws) => {
             break;
           }
         }
+        if (player.world === 'sandbox') {
+          for (const el of subwayElevators.values()) {
+            if (x === el.config.doorX && el.config.doorZs.includes(z)) {
+              callSubwayElevator(el.id, getSubwayElevFloorByY(el, y), player.nickname, ws);
+              return;
+            }
+          }
+        }
         const targetStore = player.world === 'center' ? centerWorld : (player.world === 'sandbox' ? store : null);
         if (!targetStore || !targetStore.inBounds(x, y, z)) return;
         const cur = targetStore.getBlock(x, y, z);
@@ -2005,6 +2132,11 @@ wss.on('connection', (ws) => {
 
       case 'train_set_line': {
         if (player.world !== 'sandbox') return;
+        const tTarget = trains.trains.get(String(msg.trainId || ''));
+        if (tTarget?.systemSubway && !player.isAdmin) {
+          send(ws, { type: 'toast', level: 'warn', text: '🔒 자동 운행 지하철 열차는 관리자만 수정할 수 있습니다.' });
+          return;
+        }
         const res = trains.setTrainLine(String(msg.trainId || ''), String(msg.lineId || 'classic'));
         if (!res) return;
         broadcast({ type: 'trains_update', trains: trains.serializeAll() }, null, 'sandbox');
@@ -2025,6 +2157,10 @@ wss.on('connection', (ws) => {
           send(ws, { type: 'toast', level: 'warn', text: '🚃 먼저 레일 위에 기관차(선두)를 올린 뒤 객차를 연결해 주세요!' });
           return;
         }
+        if (target.systemSubway && !player.isAdmin) {
+          send(ws, { type: 'toast', level: 'warn', text: '🔒 자동 운행 지하철 열차는 관리자만 수정할 수 있습니다.' });
+          return;
+        }
         const res = trains.coupleCarToTrain(target.id);
         if (res.error) { send(ws, { type: 'toast', level: 'warn', text: res.error }); return; }
         if (!store.config.unlimitedBlocks) {
@@ -2039,6 +2175,11 @@ wss.on('connection', (ws) => {
 
       case 'train_toggle': {
         if (player.world !== 'sandbox') return;
+        const tTarget = trains.trains.get(String(msg.trainId || ''));
+        if (tTarget?.systemSubway) {
+          send(ws, { type: 'toast', level: 'info', text: `🚇 2호선 지하철은 2분 간격으로 자동 운행 중입니다! (${tTarget.phaseText || '자동 운행'})` });
+          return;
+        }
         const res = trains.toggleTrain(String(msg.trainId || ''));
         if (!res) return;
         if (res.blocked) {
@@ -2069,6 +2210,11 @@ wss.on('connection', (ws) => {
 
       case 'train_reverse': {
         if (player.world !== 'sandbox') return;
+        const tTarget = trains.trains.get(String(msg.trainId || ''));
+        if (tTarget?.systemSubway) {
+          send(ws, { type: 'toast', level: 'warn', text: '🔒 자동 운행 지하철 열차는 수동으로 후진할 수 없습니다.' });
+          return;
+        }
         const res = trains.reverseTrain(String(msg.trainId || ''));
         if (!res) return;
         broadcast({ type: 'trains_update', trains: trains.serializeAll() }, null, 'sandbox');
@@ -2085,6 +2231,11 @@ wss.on('connection', (ws) => {
 
       case 'train_uturn': {
         if (player.world !== 'sandbox') return;
+        const tTarget = trains.trains.get(String(msg.trainId || ''));
+        if (tTarget?.systemSubway) {
+          send(ws, { type: 'toast', level: 'warn', text: '🔒 자동 운행 지하철 열차는 수동으로 유턴할 수 없습니다.' });
+          return;
+        }
         const res = trains.uturnTrain(String(msg.trainId || ''));
         if (!res) return;
         broadcast({ type: 'trains_update', trains: trains.serializeAll() }, null, 'sandbox');
@@ -2098,6 +2249,11 @@ wss.on('connection', (ws) => {
       case 'train_uncouple': {
         if (player.world !== 'sandbox') return;
         const tid = String(msg.trainId || '');
+        const tTarget = trains.trains.get(tid);
+        if (tTarget?.systemSubway && !player.isAdmin) {
+          send(ws, { type: 'toast', level: 'warn', text: '🔒 자동 운행 지하철 열차는 관리자만 수정할 수 있습니다.' });
+          return;
+        }
         const res = trains.uncoupleLastCar(tid);
         if (res.error) {
           send(ws, { type: 'toast', level: 'warn', text: res.error });
@@ -2113,6 +2269,11 @@ wss.on('connection', (ws) => {
       case 'train_remove': {
         if (player.world !== 'sandbox') return;
         const tid = String(msg.trainId || '');
+        const tTarget = trains.trains.get(tid);
+        if (tTarget?.systemSubway) {
+          send(ws, { type: 'toast', level: 'warn', text: '🔒 자동 운행 지하철 열차는 회수할 수 없습니다.' });
+          return;
+        }
         if (trains.hasStoredItems(tid)) {
           send(ws, { type: 'toast', level: 'warn', text: '🚃 객차 안에 아이템이 남아 있어 회수할 수 없습니다. 먼저 비워주세요!' });
           return;
@@ -2273,6 +2434,30 @@ wss.on('connection', (ws) => {
         break;
       }
 
+      case 'subway_gate_tap': {
+        if (player.world !== 'sandbox') return;
+        const x = Math.floor(Number(msg.x)), y = Math.floor(Number(msg.y)), z = Math.floor(Number(msg.z));
+        if (!store.inBounds(x, y, z)) return;
+        const cur = store.getBlock(x, y, z);
+        if (cur !== 'subway_gate_closed' && cur !== 'subway_gate_open') return;
+        const fDir = store.facings[`${x},${y},${z}`] ?? 0;
+        store.setBlock(x, y, z, 'subway_gate_open', 'SubwayGate');
+        store.setFacing(x, y, z, fDir);
+        broadcast({ type: 'block_update', x, y, z, block: 'subway_gate_open', facing: fDir, by: player.nickname }, null, 'sandbox');
+        send(ws, { type: 'toast', level: 'success', text: '💳 삑! 승차입니다 — 교통카드가 인식되어 개찰구가 열렸습니다!' });
+        const gk = `gate:${x},${y},${z}`;
+        if (plateTimers.has(gk)) clearTimeout(plateTimers.get(gk));
+        plateTimers.set(gk, setTimeout(() => {
+          plateTimers.delete(gk);
+          if (store.getBlock(x, y, z) === 'subway_gate_open') {
+            store.setBlock(x, y, z, 'subway_gate_closed', 'SubwayGate');
+            store.setFacing(x, y, z, fDir);
+            broadcast({ type: 'block_update', x, y, z, block: 'subway_gate_closed', facing: fDir, by: 'SubwayGate' }, null, 'sandbox');
+          }
+        }, 4500));
+        break;
+      }
+
       case 'press_button': {
         const { x, y, z } = msg;
         if (player.world === 'center') {
@@ -2288,6 +2473,12 @@ wss.on('connection', (ws) => {
         if (x === CELESVILLE_ELEV_CONFIG.buttonX && z === CELESVILLE_ELEV_CONFIG.buttonZ) {
           callCelesvilleElevator(y < SANDBOX_CELESVILLE_ORIGIN.y + 6 ? 1 : 3, player.nickname, ws);
           break;
+        }
+        for (const el of subwayElevators.values()) {
+          if (x === el.config.buttonX && z === el.config.buttonZ) {
+            callSubwayElevator(el.id, getSubwayElevFloorByY(el, y), player.nickname, ws);
+            return;
+          }
         }
         const cur = store.getBlock(x, y, z);
         if (!cur || !cur.startsWith('btn_')) return;
@@ -2328,8 +2519,13 @@ wss.on('connection', (ws) => {
           if (!Number.isInteger(floor) || floor < 1 || floor > 7) return;
           callCenterElevator(floor, player.nickname, ws);
         } else if (player.world === 'sandbox') {
-          if (floor !== 1 && floor !== 3) return;
-          callCelesvilleElevator(floor, player.nickname, ws);
+          const eid = String(msg.elevatorId || '');
+          if (subwayElevators.has(eid)) {
+            callSubwayElevator(eid, floor, player.nickname, ws);
+          } else {
+            if (floor !== 1 && floor !== 3) return;
+            callCelesvilleElevator(floor, player.nickname, ws);
+          }
         }
         break;
       }

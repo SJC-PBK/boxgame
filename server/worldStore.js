@@ -7,6 +7,7 @@ import {
   generateDefaultBlueprints, generateDefaultSkins, keyOf
 } from './defaultData.js';
 import { getBaseBlock, SURFACE_BASE } from '../shared/terrainGen.js';
+import { isInsideSubwayProtection, SUBWAY_BOUNDS } from './subwaySystem.js';
 
 // Kept for Job Village compact RLE encoding
 export function encodeRLE(grid) {
@@ -282,6 +283,13 @@ export class WorldStore {
   }
 
   findProtectingRegion(x, y, z) {
+    if (isInsideSubwayProtection(x, y, z)) {
+      return {
+        id: 'subway-system-zone',
+        name: '🚇 지하철역 · 선로 보호 구역 (관리자 전용)',
+        ...SUBWAY_BOUNDS
+      };
+    }
     for (const r of this.regions) {
       if (x >= r.minX && x <= r.maxX && y >= r.minY && y <= r.maxY && z >= r.minZ && z <= r.maxZ) {
         return r;

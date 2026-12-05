@@ -138,7 +138,14 @@ export const BLOCKS = {
   rail_gate_closed:  { numId: 108,id: 'rail_gate_closed',  name: '🚧 차단봉 (닫힘)',     transparent: true,  solid: true,  hardness: 0.4,  preferredTool: 'pickaxe', minTier: 0, drop: 'rail_gate_open',  sound: 'stone', stackable: 16, category: '기차' },
   invisible_block:   { numId: 109,id: 'invisible_block',   name: '👻 투명 블록',         transparent: true,  solid: true,  hardness: 0.3,  preferredTool: null,      minTier: 0, drop: 'invisible_block', sound: 'glass', stackable: 64, category: '건축' },
   npc_beacon:        { numId: 110,id: 'npc_beacon',        name: '🧑‍💼 NPC 비컨',         transparent: true,  solid: false, hardness: 0.3,  preferredTool: null,      minTier: 0, drop: 'npc_beacon',      sound: 'glass', stackable: 64, category: '관리자' },
-  fire_hydrant:      { numId: 111,id: 'fire_hydrant',      name: '🧯 옥내 소화전 (비상벨)', transparent: true, solid: true,  hardness: 0.5,  preferredTool: null,      minTier: 0, drop: 'fire_hydrant',    sound: 'stone', stackable: 16, category: '센터가구' }
+  fire_hydrant:      { numId: 111,id: 'fire_hydrant',      name: '🧯 옥내 소화전 (비상벨)', transparent: true, solid: true,  hardness: 0.5,  preferredTool: null,      minTier: 0, drop: 'fire_hydrant',    sound: 'stone', stackable: 16, category: '센터가구' },
+  // Seoul Metro Subway Station Blocks (numId 112..117)
+  subway_gate_closed:{ numId: 112,id: 'subway_gate_closed',name: '💳 지하철 개찰구 (닫힘)', transparent: true, solid: true,  hardness: 0.8,  preferredTool: 'pickaxe', minTier: 0, drop: 'subway_gate_closed', sound: 'stone', stackable: 16, category: '기차' },
+  subway_gate_open:  { numId: 113,id: 'subway_gate_open',  name: '💳 지하철 개찰구 (열림)', transparent: true, solid: false, hardness: 0.8,  preferredTool: 'pickaxe', minTier: 0, drop: 'subway_gate_closed', sound: 'stone', stackable: 16, category: '기차' },
+  psd_closed:        { numId: 114,id: 'psd_closed',        name: '🚪 스크린도어 (닫힘)',   transparent: true,  solid: true,  hardness: 1.0,  preferredTool: 'pickaxe', minTier: 0, drop: 'psd_closed',         sound: 'glass', stackable: 32, category: '기차' },
+  psd_open:          { numId: 115,id: 'psd_open',          name: '🚪 스크린도어 (열림)',   transparent: true,  solid: false, hardness: 1.0,  preferredTool: 'pickaxe', minTier: 0, drop: 'psd_closed',         sound: 'glass', stackable: 32, category: '기차' },
+  escalator_up:      { numId: 116,id: 'escalator_up',      name: '🔼 상행 에스컬레이터',   transparent: true,  solid: true,  hardness: 0.8,  preferredTool: 'pickaxe', minTier: 0, drop: 'escalator_up',       sound: 'stone', stackable: 32, category: '기차' },
+  escalator_down:    { numId: 117,id: 'escalator_down',    name: '🔽 하행 에스컬레이터',   transparent: true,  solid: true,  hardness: 0.8,  preferredTool: 'pickaxe', minTier: 0, drop: 'escalator_down',     sound: 'stone', stackable: 32, category: '기차' }
 };
 
 export const RAIL_IDS = [

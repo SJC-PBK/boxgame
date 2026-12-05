@@ -128,7 +128,8 @@ export class TrainManager {
   save() {
     try {
       const tmp = `${this.filePath}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify([...this.trains.values()]), 'utf8');
+      const list = [...this.trains.values()].filter(t => !t.systemSubway);
+      fs.writeFileSync(tmp, JSON.stringify(list), 'utf8');
       fs.renameSync(tmp, this.filePath);
     } catch (err) {
       console.error('[TrainManager] Save error:', err.message);
@@ -375,6 +376,7 @@ export class TrainManager {
     const switchChanges = [];
     let anyMoved = false;
     for (const t of this.trains.values()) {
+      if (t.systemSubway) continue;
       if (!t.moving) continue;
       if (!t.nextTile) {
         t.nextTile = this._computeNextTile(t);
@@ -467,6 +469,24 @@ export class TrainManager {
   serializeAll() {
     const out = [];
     for (const t of this.trains.values()) {
+      if (t.systemSubway && Array.isArray(t.customUnits)) {
+        const line = SEOUL_SUBWAY_LINES[t.lineId] || SEOUL_SUBWAY_LINES.line2;
+        out.push({
+          id: t.id,
+          moving: t.moving,
+          reversed: false,
+          cars: t.customUnits.length,
+          lineId: line.id,
+          lineColor: line.color,
+          lineName: line.name,
+          systemSubway: true,
+          phaseText: t.phaseText || '',
+          units: t.customUnits.map((u, idx) => ({
+            x: u.x, y: u.y, z: u.z, yaw: u.yaw, pitch: 0, isEngine: idx === 0
+          }))
+        });
+        continue;
+      }
       const units = [];
       const p = Math.max(0, Math.min(1, t.prog || 0));
       for (let i = 0; i < t.cars; i++) {

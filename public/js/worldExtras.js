@@ -705,112 +705,164 @@ export class WorldExtras {
     }
   }
 
-  // ---- Real Animated 3D Elevator Cab (Happiness Plus Center) ----
+  // ---- Real Animated 3D Elevator Cabs (Supports multiple elevators simultaneously: Center, Celesville, Subway Stations!) ----
+  _buildElevatorCab(cfg) {
+    const g = new THREE.Group();
+    const w = cfg.maxX - cfg.minX;
+    const d = cfg.maxZ - cfg.minZ;
+    const cx = (cfg.minX + cfg.maxX) * 0.5;
+    const cz = (cfg.minZ + cfg.maxZ) * 0.5;
+
+    // Brushed metal cab floor (top surface flush at local y = 1.0!)
+    const floorMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.45, roughness: 0.35 });
+    const floorMesh = new THREE.Mesh(new THREE.BoxGeometry(w - 0.04, 0.24, d - 0.04), floorMat);
+    floorMesh.position.set(cx, 0.88, cz);
+    g.add(floorMesh);
+
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5, roughness: 0.4 });
+    const backPanel = new THREE.Mesh(new THREE.BoxGeometry(w - 0.08, 3.0, 0.08), new THREE.MeshStandardMaterial({
+      color: 0xcbd5e1, metalness: 0.55, roughness: 0.25
+    }));
+    backPanel.position.set(cx, 2.5, cfg.minZ + 0.08);
+    g.add(backPanel);
+
+    const railGeo = new THREE.BoxGeometry(0.08, 0.08, d - 0.3);
+    const railL = new THREE.Mesh(railGeo, trimMat);
+    railL.position.set(cfg.minX + 0.1, 1.95, cz);
+    const railR = new THREE.Mesh(railGeo, trimMat);
+    railR.position.set(cfg.maxX - 0.1, 1.95, cz);
+    g.add(railL, railR);
+
+    const ceilMesh = new THREE.Mesh(new THREE.BoxGeometry(w - 0.06, 0.14, d - 0.06), new THREE.MeshBasicMaterial({ color: 0xe0f2fe }));
+    ceilMesh.position.set(cx, 4.05, cz);
+    g.add(ceilMesh);
+
+    const ledBar = new THREE.Mesh(new THREE.BoxGeometry(w - 0.4, 0.12, 0.06), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+    ledBar.position.set(cx, 3.6, cfg.minZ + 0.14);
+    g.add(ledBar);
+
+    this.scene.add(g);
+    return g;
+  }
+
+  clearElevators() {
+    if (!this._elevators) this._elevators = new Map();
+    for (const entry of this._elevators.values()) {
+      if (entry.group) this.scene.remove(entry.group);
+    }
+    this._elevators.clear();
+    this._activeElevId = null;
+  }
+
+  syncElevators(list) {
+    this.clearElevators();
+    if (!Array.isArray(list)) return;
+    for (const st of list) {
+      if (st && st.config) this.syncElevator(st);
+    }
+  }
+
   syncElevator(state) {
+    if (!this._elevators) this._elevators = new Map();
     if (!state || !state.config) {
-      if (this._elevGroup) {
-        this.scene.remove(this._elevGroup);
-        this._elevGroup = null;
-      }
-      this._elevState = null;
+      this.clearElevators();
       return;
     }
+    const id = state.id || state.config.id || 'default';
     const cfg = state.config;
     const cfgSig = `${cfg.minX},${cfg.maxX},${cfg.minZ},${cfg.maxZ}`;
-    if (this._elevGroup && this._elevCfgSig !== cfgSig) {
-      this.scene.remove(this._elevGroup);
-      this._elevGroup = null;
+    let entry = this._elevators.get(id);
+    if (entry && entry.cfgSig !== cfgSig) {
+      this.scene.remove(entry.group);
+      entry = null;
     }
-    if (!this._elevGroup) {
-      this._elevCfgSig = cfgSig;
-      const g = new THREE.Group();
-      const w = cfg.maxX - cfg.minX; // 2
-      const d = cfg.maxZ - cfg.minZ; // 3
-      const cx = (cfg.minX + cfg.maxX) * 0.5;
-      const cz = (cfg.minZ + cfg.maxZ) * 0.5;
-
-      // Brushed metal cab floor (top surface flush at local y = 1.0!)
-      const floorMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.45, roughness: 0.35 });
-      const floorMesh = new THREE.Mesh(new THREE.BoxGeometry(w - 0.04, 0.24, d - 0.04), floorMat);
-      floorMesh.position.set(cx, 0.88, cz);
-      g.add(floorMesh);
-
-      // Dark trim border around cab floor
-      const trimMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5, roughness: 0.4 });
-      const backPanel = new THREE.Mesh(new THREE.BoxGeometry(w - 0.08, 3.0, 0.08), new THREE.MeshStandardMaterial({
-        color: 0xcbd5e1, metalness: 0.55, roughness: 0.25
-      }));
-      backPanel.position.set(cx, 2.5, cfg.minZ + 0.08);
-      g.add(backPanel);
-
-      // Side handrails
-      const railGeo = new THREE.BoxGeometry(0.08, 0.08, d - 0.3);
-      const railL = new THREE.Mesh(railGeo, trimMat);
-      railL.position.set(cfg.minX + 0.1, 1.95, cz);
-      const railR = new THREE.Mesh(railGeo, trimMat);
-      railR.position.set(cfg.maxX - 0.1, 1.95, cz);
-      g.add(railL, railR);
-
-      // Glowing cab ceiling panel + warm interior light
-      const ceilMesh = new THREE.Mesh(new THREE.BoxGeometry(w - 0.06, 0.14, d - 0.06), new THREE.MeshBasicMaterial({ color: 0xe0f2fe }));
-      ceilMesh.position.set(cx, 4.05, cz);
-      g.add(ceilMesh);
-
-      // Cyan LED accent bar on back wall
-      const ledBar = new THREE.Mesh(new THREE.BoxGeometry(w - 0.4, 0.12, 0.06), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
-      ledBar.position.set(cx, 3.6, cfg.minZ + 0.14);
-      g.add(ledBar);
-
-      this.scene.add(g);
-      this._elevGroup = g;
+    if (!entry) {
+      entry = {
+        id,
+        cfgSig,
+        group: this._buildElevatorCab(cfg),
+        state: null,
+        currentY: state.targetY
+      };
+      this._elevators.set(id, entry);
     }
-
-    this._elevState = {
+    entry.state = {
       ...state,
+      id,
       receivedAt: performance.now()
     };
+    if (!this._activeElevId) this._activeElevId = id;
     this._updateElevator();
   }
 
   _updateElevator() {
-    if (!this._elevState || !this._elevGroup) return;
-    const s = this._elevState;
-    let y = s.targetY;
-    if (s.moving && s.durationMs > 0) {
-      const elapsed = s.elapsedMs + (performance.now() - s.receivedAt);
-      const t = Math.max(0, Math.min(1, elapsed / s.durationMs));
-      const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-      y = s.startY + (s.targetY - s.startY) * ease;
+    if (!this._elevators || this._elevators.size === 0) return;
+    const now = performance.now();
+    for (const entry of this._elevators.values()) {
+      const s = entry.state;
+      if (!s || !entry.group) continue;
+      let y = s.targetY;
+      if (s.moving && s.durationMs > 0) {
+        const elapsed = s.elapsedMs + (now - s.receivedAt);
+        const t = Math.max(0, Math.min(1, elapsed / s.durationMs));
+        const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+        y = s.startY + (s.targetY - s.startY) * ease;
+      }
+      entry.currentY = y;
+      entry.group.position.y = y;
     }
-    this._elevCurrentY = y;
-    this._elevGroup.position.y = y;
+  }
+
+  _getActiveElevEntry() {
+    if (!this._elevators || this._elevators.size === 0) return null;
+    if (this._activeElevId && this._elevators.has(this._activeElevId)) {
+      return this._elevators.get(this._activeElevId);
+    }
+    return this._elevators.values().next().value || null;
   }
 
   getElevatorTopY() {
-    if (!this._elevState) return null;
-    return (this._elevCurrentY ?? this._elevState.targetY) + 1.005;
+    const entry = this._getActiveElevEntry();
+    if (!entry || !entry.state) return null;
+    return (entry.currentY ?? entry.state.targetY) + 1.005;
   }
 
   isElevatorMoving() {
-    return !!(this._elevState && this._elevState.moving);
+    const entry = this._getActiveElevEntry();
+    return !!(entry && entry.state && entry.state.moving);
   }
 
   getElevatorState() {
-    return this._elevState || null;
+    const entry = this._getActiveElevEntry();
+    return entry?.state || null;
   }
 
   isInsideElevator(pos) {
-    if (!this._elevState || !this._elevState.config) return false;
-    const c = this._elevState.config;
-    return pos.x >= c.minX - 0.1 && pos.x <= c.maxX + 0.1 &&
-           pos.z >= c.minZ - 0.1 && pos.z <= c.maxZ + 0.15;
+    if (!this._elevators || this._elevators.size === 0) return false;
+    for (const entry of this._elevators.values()) {
+      const c = entry.state?.config;
+      if (!c) continue;
+      if (pos.x >= c.minX - 0.1 && pos.x <= c.maxX + 0.1 &&
+          pos.z >= c.minZ - 0.1 && pos.z <= c.maxZ + 0.15) {
+        this._activeElevId = entry.id;
+        return true;
+      }
+    }
+    return false;
   }
 
   isNearElevator(pos) {
-    if (!this._elevState || !this._elevState.config) return false;
-    const c = this._elevState.config;
-    return pos.x >= c.minX - 2.6 && pos.x <= c.maxX + 2.6 &&
-           pos.z >= c.minZ - 2.6 && pos.z <= c.maxZ + 2.6;
+    if (!this._elevators || this._elevators.size === 0) return false;
+    for (const entry of this._elevators.values()) {
+      const c = entry.state?.config;
+      if (!c) continue;
+      if (pos.x >= c.minX - 2.6 && pos.x <= c.maxX + 2.6 &&
+          pos.z >= c.minZ - 2.6 && pos.z <= c.maxZ + 2.6) {
+        this._activeElevId = entry.id;
+        return true;
+      }
+    }
+    return false;
   }
 
   // ---- Iconic Navy-Blue Freestanding Pylon Sign (1F Entrance, Photo 6!) ----

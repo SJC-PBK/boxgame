@@ -876,6 +876,70 @@ function drawBlockFace(blockId, face) {
         ctx.fillRect(6, 10, 4, 2); // brass nozzle accent
         break;
       }
+      case 'subway_gate_closed':
+      case 'subway_gate_open': {
+        // Sleek Seoul Metro stainless ticket gate body with glowing blue T-money NFC reader
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(0, 0, 16, 16);
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillRect(0, 0, 16, 2);
+        ctx.fillRect(0, 14, 16, 2);
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(2, 3, 12, 10);
+        // Glowing T-money card tap zone (green when open, cyan-blue when ready)
+        ctx.fillStyle = blockId === 'subway_gate_open' ? '#22c55e' : '#38bdf8';
+        ctx.fillRect(4, 5, 8, 6);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(6, 7, 4, 2);
+        break;
+      }
+      case 'psd_closed':
+      case 'psd_open': {
+        if (blockId === 'psd_open') {
+          ctx.clearRect(0, 0, 16, 16);
+          ctx.fillStyle = '#475569';
+          ctx.fillRect(0, 0, 2, 16);
+          ctx.fillRect(14, 0, 2, 16);
+          ctx.fillStyle = '#00A84D';
+          ctx.fillRect(0, 0, 16, 2);
+        } else {
+          // Seoul Metro Line-2 style tempered glass Platform Screen Door
+          ctx.clearRect(0, 0, 16, 16);
+          ctx.fillStyle = 'rgba(186, 230, 253, 0.42)';
+          ctx.fillRect(1, 1, 14, 14);
+          ctx.fillStyle = '#475569';
+          ctx.fillRect(0, 0, 16, 1);
+          ctx.fillRect(0, 15, 16, 1);
+          ctx.fillRect(0, 0, 1, 16);
+          ctx.fillRect(15, 0, 1, 16);
+          // Seoul Line 2 emerald safety band across middle
+          ctx.fillStyle = '#00A84D';
+          ctx.fillRect(1, 7, 14, 2);
+          ctx.fillStyle = '#facc15';
+          ctx.fillRect(1, 13, 14, 1);
+        }
+        break;
+      }
+      case 'escalator_up':
+      case 'escalator_down': {
+        // Metallic grooved escalator step with bright yellow safety edge & direction chevron
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(0, 0, 16, 16);
+        for (let i = 1; i < 15; i += 2) {
+          ctx.fillStyle = '#475569';
+          ctx.fillRect(i, 1, 1, 14);
+        }
+        // Bright yellow safety edge borders
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(0, 0, 16, 2);
+        ctx.fillRect(0, 14, 16, 2);
+        ctx.fillRect(0, 0, 2, 16);
+        ctx.fillRect(14, 0, 2, 16);
+        // Subtle green (UP) or sky-blue (DOWN) indicator strip in center
+        ctx.fillStyle = blockId === 'escalator_up' ? '#22c55e' : '#38bdf8';
+        ctx.fillRect(6, 6, 4, 4);
+        break;
+      }
       case 'npc_beacon': {
         if (face === 'top') {
           // Crisp emerald pad with bold bright-yellow forward arrow pointing North (-Z, y=0)

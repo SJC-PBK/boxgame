@@ -1624,12 +1624,12 @@ export class GameUI {
         ];
       } else {
         warps = [
-          { label: '🏛️ 광장',     x: 0.5,   y: 37.2, z: 0.5,  accent: true },
-          { label: '🏢 셀레스빌', x: 57.5,  y: 37.2, z: 23.5, accent: true },
-          { label: '⛏️ 광산',     x: -21.5, y: 8.2,  z: -8.5, accent: true },
-          { label: '🌾 농장',     x: 8.5,   y: 37.2, z: -2.5, accent: true },
-          { label: '🌲 숲',       x: 140,   y: 44,   z: 120,  accent: false },
-          { label: '❄️ 설원',     x: -160,  y: 52,   z: -140, accent: false }
+          { label: '🏛️ 광장',       x: 0.5,   y: 37.2, z: 0.5,   accent: true },
+          { label: '🚇 1역 초원중앙', x: 110.5, y: 37.2, z: -61.5, accent: true },
+          { label: '🚇 2역 설원파크', x: 195.5, y: 37.2, z: -61.5, accent: true },
+          { label: '🏢 셀레스빌',   x: 57.5,  y: 37.2, z: 23.5,  accent: true },
+          { label: '⛏️ 광산',       x: -21.5, y: 8.2,  z: -8.5,  accent: false },
+          { label: '🌾 농장',       x: 8.5,   y: 37.2, z: -2.5,  accent: false }
         ];
       }
       for (const w of warps) {

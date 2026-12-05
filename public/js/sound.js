@@ -326,6 +326,12 @@ export class SoundEngine {
     this._tone('sawtooth', 190, 95, 0.22, 0.08, worldPos);
   }
 
+  // Seoul Metro T-money NFC card tap beep ("삑!")
+  playCardBeep() {
+    this._tone('sine', 1760, 1760, 0.11, 0.22, null);
+    setTimeout(() => this._tone('sine', 2349, 2349, 0.13, 0.18, null), 90);
+  }
+
   // Mock Fire Drill Audio Sequence:
   // 1) Plays ./audio/불이야.wav across the whole building
   // 2) Then plays ./audio/화재안내음.wav (looping during drill)

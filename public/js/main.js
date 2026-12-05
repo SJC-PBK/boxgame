@@ -1,16 +1,16 @@
 import * as THREE from '../vendor/three/three.module.min.js';
-import { TextureLibrary } from './textures.js';
-import { WorldRenderer } from './worldRenderer.js';
+import { TextureLibrary } from './textures.js?v=20261205a';
+import { WorldRenderer } from './worldRenderer.js?v=20261205a';
 import { RemotePlayers, createAvatarRig, applySkinToRig, setRigHeldItem } from './players.js';
 import { FirstPersonHand } from './heldItem.js';
 import { BlueprintProjector } from './blueprint.js';
 import { RegionVisualizer } from './regions.js';
 import { SkySystem } from './sky.js';
-import { SoundEngine } from './sound.js?v=20261130d';
+import { SoundEngine } from './sound.js?v=20261205a';
 import { AnimalRenderer } from './animals.js';
-import { WorldExtras } from './worldExtras.js?v=20261130d';
+import { WorldExtras } from './worldExtras.js?v=20261205a';
 import { TouchControls } from './touchControls.js?v=20261128b';
-import { GameUI } from './ui.js?v=20261130a';
+import { GameUI } from './ui.js?v=20261205a';
 import { getBiomeAt, getBiomeLabel } from '../shared/terrainGen.js';
 
 // Global contextmenu suppression (fixes right-click browser menu when opening chests/furnaces!)
@@ -518,7 +518,8 @@ document.querySelectorAll('#elev-floor-btns .elev-btn').forEach((btn) => {
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
     const floor = Number(btn.dataset.floor);
-    if (floor >= 1 && floor <= 7) send({ type: 'elevator_call', floor });
+    const es = worldExtras.getElevatorState();
+    if (floor >= 1 && floor <= 7) send({ type: 'elevator_call', floor, elevatorId: es?.id || null });
   });
 });
 
@@ -721,7 +722,8 @@ function handleServerMessage(msg) {
       worldExtras.syncSigns(currentSigns);
       worldExtras.syncPortals(currentPortals);
       worldExtras.syncBeacons(msg.beacons || {});
-      worldExtras.syncElevator(msg.elevator || null);
+      if (Array.isArray(msg.elevators)) worldExtras.syncElevators(msg.elevators);
+      else worldExtras.syncElevator(msg.elevator || null);
       worldExtras.syncCenterPylon(msg.centerPylon || null);
       worldExtras.syncCenterNpcs(msg.centerNpcs || []);
       worldExtras.syncTrains(msg.trains || []);
@@ -1300,6 +1302,12 @@ function handleRightClickOrInteract(interactOnly = false) {
       send({ type: 'toggle_lever', x: currentHit.x, y: currentHit.y, z: currentHit.z });
       return;
     }
+    if (currentHit.block === 'subway_gate_closed' || currentHit.block === 'subway_gate_open') {
+      fpHand?.triggerSwing();
+      sound.playCardBeep();
+      send({ type: 'subway_gate_tap', x: currentHit.x, y: currentHit.y, z: currentHit.z });
+      return;
+    }
     if (currentHit.block === 'fire_hydrant') {
       fpHand?.triggerSwing();
       sound.playDoor();
@@ -1775,7 +1783,7 @@ window.addEventListener('keydown', (e) => {
       const es = worldExtras.getElevatorState();
       const allowed = es?.config?.floors?.map(f => f.floor) || [];
       if (allowed.includes(n)) {
-        send({ type: 'elevator_call', floor: n });
+        send({ type: 'elevator_call', floor: n, elevatorId: es?.id || null });
         return;
       }
     }
@@ -1949,7 +1957,7 @@ function updatePhysics(dt) {
     for (let bx = minBX; bx <= maxBX; bx++) {
       for (let bz = minBZ; bz <= maxBZ; bz++) {
         const blk = worldRenderer.getBlock(bx, footY, bz);
-        if (blk && blk.startsWith('stairs_')) {
+        if (blk && (blk.startsWith('stairs_') || blk.startsWith('escalator_'))) {
           hitStair = true;
           break;
         }
@@ -1972,6 +1980,26 @@ function updatePhysics(dt) {
   const nextZ = playerPos.z + (_move.z * speed + playerVel.z) * dt;
   if (!collides(playerPos.x, playerPos.y, nextZ) || tryStepUp(playerPos.x, nextZ)) playerPos.z = nextZ;
   else playerVel.z = 0;
+
+  // Automatic smooth escalator ride when standing on escalator_up / escalator_down!
+  if (!flyMode && !ridingTrain) {
+    const ex = Math.floor(playerPos.x);
+    const ey = Math.floor(playerPos.y - 0.15);
+    const ez = Math.floor(playerPos.z);
+    const eBlk = worldRenderer.getBlock(ex, ey, ez);
+    if (eBlk === 'escalator_up' || eBlk === 'escalator_down') {
+      const f = worldRenderer.facings.get(`${ex},${ey},${ez}`) ?? 0;
+      // Stair facing points toward the HIGH side: up rides in `f`, down rides in `(f + 2) & 3`
+      const rideDir = eBlk === 'escalator_up' ? f : ((f + 2) & 3);
+      const edx = [0, 1, 0, -1][rideDir];
+      const edz = [-1, 0, 1, 0][rideDir];
+      const escSpd = 2.6 * dt;
+      const enx = playerPos.x + edx * escSpd;
+      const enz = playerPos.z + edz * escSpd;
+      if (edx !== 0 && (!collides(enx, playerPos.y, playerPos.z) || tryStepUp(enx, playerPos.z))) playerPos.x = enx;
+      if (edz !== 0 && (!collides(playerPos.x, playerPos.y, enz) || tryStepUp(playerPos.x, enz))) playerPos.z = enz;
+    }
+  }
 
   // Smooth ballistic friction for bomb knockback horizontal velocity
   const hDrag = Math.pow(onGround ? 0.0025 : 0.16, dt);
@@ -2139,16 +2167,19 @@ function animate(now) {
       if (showElev) {
         const es = worldExtras.getElevatorState();
         if (es) {
-          const allowedFloors = new Set((es.config?.floors || []).map(f => f.floor));
+          const floorMap = new Map((es.config?.floors || []).map(f => [f.floor, f]));
           const led = document.getElementById('elev-hud-floor');
           if (led) {
             const arrow = es.moving ? (es.targetFloor > es.floor ? '▲ ' : '▼ ') : '';
             const curDisp = es.moving ? es.targetFloor : es.floor;
-            led.textContent = `${arrow}${curDisp}F`;
+            const curLabel = floorMap.get(curDisp)?.label || `${curDisp}F`;
+            led.textContent = `${arrow}${curLabel}`;
           }
           elElevHud.querySelectorAll('.elev-btn').forEach((b) => {
             const fn = Number(b.dataset.floor);
-            b.classList.toggle('hidden', allowedFloors.size > 0 && !allowedFloors.has(fn));
+            const fDef = floorMap.get(fn);
+            b.classList.toggle('hidden', floorMap.size > 0 && !fDef);
+            b.textContent = fDef?.label || `${fn}F`;
             b.classList.toggle('active', fn === (es.moving ? es.targetFloor : es.floor));
           });
         }

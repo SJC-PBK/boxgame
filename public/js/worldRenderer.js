@@ -106,13 +106,16 @@ export class WorldRenderer {
       this.idToNum['stairs_wood'],
       this.idToNum['stairs_cobble'],
       this.idToNum['stairs_brick'],
-      this.idToNum['stairs_stone']
+      this.idToNum['stairs_stone'],
+      this.idToNum['escalator_up'],
+      this.idToNum['escalator_down']
     ].filter(Boolean));
     this.doorNums = new Set([
       this.idToNum['door_closed'], this.idToNum['door_open'],
       this.idToNum['door_stone_closed'], this.idToNum['door_stone_open'],
       this.idToNum['door_iron_closed'], this.idToNum['door_iron_open'],
-      this.idToNum['door_glass_closed'], this.idToNum['door_glass_open']
+      this.idToNum['door_glass_closed'], this.idToNum['door_glass_open'],
+      this.idToNum['psd_closed'], this.idToNum['psd_open']
     ].filter(Boolean));
     this.stealthBeaconNum = this.idToNum['stealth_beacon'] || -1;
     this.npcBeaconNum = this.idToNum['npc_beacon'] || -1;
@@ -1033,6 +1036,39 @@ export class WorldRenderer {
                 pushSubBox('wool_white', x, y, z, 0.74, 0.18, 0.24, 0.98, 0.92, 0.76, lr, lg, lb, 0.06);
                 pushSubBox('wool_white', x, y, z, 0.48, 0.18, 0.24, 0.74, 0.34, 0.76, lr, lg, lb, 0.08);
                 pushSubBox('stone', x, y, z, 0.78, 0.92, 0.44, 0.90, 1.0, 0.56, lr, lg, lb, 0.04);
+              }
+            }
+            continue;
+          }
+
+          if (blockId === 'subway_gate_closed' || blockId === 'subway_gate_open') {
+            let lr = 0, lg = 0, lb = 0;
+            if (hasLight) {
+              const pIdx = this._padIdx(x - minPX, y, z - minPZ);
+              lr = padR[pIdx]; lg = padG[pIdx]; lb = padB[pIdx];
+            }
+            const fDir = this.facings.get(`${x},${y},${z}`) || 0;
+            const isEW = (fDir === 1 || fDir === 3); // passage goes along X; pedestals on Z sides
+            const isOpen = blockId === 'subway_gate_open';
+            if (isEW) {
+              // Stainless pedestals on North (z=0..0.18) and South (z=0.82..1.0)
+              pushSubBox(blockId, x, y, z, 0.05, 0, 0.0, 0.95, 1.02, 0.18, lr, lg, lb, 0.04);
+              pushSubBox(blockId, x, y, z, 0.05, 0, 0.82, 0.95, 1.02, 1.0, lr, lg, lb, 0.04);
+              // Glowing blue/green T-money NFC reader on top
+              pushSubBox(isOpen ? 'btn_green' : 'btn_blue', x, y, z, 0.34, 1.02, 0.84, 0.66, 1.08, 0.98, 0.2, 0.8, 1.0, 0);
+              if (!isOpen) {
+                // Closed crimson-glass barrier flaps meeting in the center
+                pushSubBox('btn_red', x, y, z, 0.44, 0.14, 0.18, 0.56, 0.86, 0.48, 0.8, 0.15, 0.15, 0.02);
+                pushSubBox('btn_red', x, y, z, 0.44, 0.14, 0.52, 0.56, 0.86, 0.82, 0.8, 0.15, 0.15, 0.02);
+              }
+            } else {
+              // Passage goes along Z; pedestals on West (x=0..0.18) and East (x=0.82..1.0)
+              pushSubBox(blockId, x, y, z, 0.0, 0, 0.05, 0.18, 1.02, 0.95, lr, lg, lb, 0.04);
+              pushSubBox(blockId, x, y, z, 0.82, 0, 0.05, 1.0, 1.02, 0.95, lr, lg, lb, 0.04);
+              pushSubBox(isOpen ? 'btn_green' : 'btn_blue', x, y, z, 0.84, 1.02, 0.34, 0.98, 1.08, 0.66, 0.2, 0.8, 1.0, 0);
+              if (!isOpen) {
+                pushSubBox('btn_red', x, y, z, 0.18, 0.14, 0.44, 0.48, 0.86, 0.56, 0.8, 0.15, 0.15, 0.02);
+                pushSubBox('btn_red', x, y, z, 0.52, 0.14, 0.44, 0.82, 0.86, 0.56, 0.8, 0.15, 0.15, 0.02);
               }
             }
             continue;
