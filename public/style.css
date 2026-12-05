@@ -875,3 +875,15 @@ input[type="text"], input[type="password"] {
   font-size: 11px;
 }
 .brush-move-btn:disabled { opacity: 0.3; cursor: default; }
+
+
+/* Universal Drag Handle for Floating Popups, Modals & HUD Cards (Desktop + Mobile Touch) */
+.draggable-handle {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.draggable-handle.dragging {
+  cursor: grabbing;
+}

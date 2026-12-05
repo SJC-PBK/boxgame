@@ -128,6 +128,8 @@ export class GameUI {
 
     // Draggable Chat / System Message Panel (Mouse + Touch PointerEvents, persisted)
     this._initDraggableChat();
+    // Draggable Floating Popups, Modals & HUD Cards (Mouse + Touch PointerEvents for mobile!)
+    this._initDraggablePopups();
 
     // Skin editing banner & Save-As / Overwrite dialog
     document.getElementById('btn-sk-edit-clear')?.addEventListener('click', () => this._setEditingSkin(null));
@@ -594,6 +596,85 @@ export class GameUI {
       }
       if (text) this.cb.send({ type: 'chat', text });
     });
+  }
+
+  _initDraggablePopups() {
+    let topZ = 80;
+    const makeDraggable = (panel, handle) => {
+      if (!panel || !handle || handle.dataset.dragBound) return;
+      handle.dataset.dragBound = '1';
+      handle.classList.add('draggable-handle');
+
+      let dragging = false;
+      let startX = 0, startY = 0;
+      let origLeft = 0, origTop = 0;
+
+      handle.addEventListener('pointerdown', (e) => {
+        if (e.button !== undefined && e.button !== 0) return;
+        if (e.target.closest('button, input, select, textarea, a')) return;
+        dragging = true;
+        e.preventDefault();
+        e.stopPropagation();
+
+        const rect = panel.getBoundingClientRect();
+        origLeft = rect.left;
+        origTop = rect.top;
+        startX = e.clientX;
+        startY = e.clientY;
+
+        panel.style.position = 'fixed';
+        panel.style.left = `${origLeft}px`;
+        panel.style.top = `${origTop}px`;
+        panel.style.right = 'auto';
+        panel.style.bottom = 'auto';
+        panel.style.margin = '0';
+        panel.style.transform = 'none';
+        if (panel.classList.contains('floating-popup') || panel.id === 'elevator-hud' || panel.id === 'train-hud') {
+          panel.style.zIndex = String(++topZ);
+        }
+        handle.classList.add('dragging');
+        try { handle.setPointerCapture(e.pointerId); } catch {}
+      });
+
+      handle.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        e.preventDefault();
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+        const rect = panel.getBoundingClientRect();
+        const maxLeft = Math.max(4, window.innerWidth - Math.min(rect.width, 120));
+        const maxTop = Math.max(4, window.innerHeight - 44);
+        const nextLeft = Math.max(-rect.width + 80, Math.min(maxLeft, origLeft + dx));
+        const nextTop = Math.max(4, Math.min(maxTop, origTop + dy));
+        panel.style.left = `${Math.round(nextLeft)}px`;
+        panel.style.top = `${Math.round(nextTop)}px`;
+      });
+
+      const endDrag = (e) => {
+        if (!dragging) return;
+        dragging = false;
+        handle.classList.remove('dragging');
+        try { handle.releasePointerCapture(e.pointerId); } catch {}
+      };
+      handle.addEventListener('pointerup', endDrag);
+      handle.addEventListener('pointercancel', endDrag);
+    };
+
+    // 1. All non-blocking floating popups (Map [M], Emote [E], Brush [H])
+    document.querySelectorAll('.floating-popup').forEach((pop) => {
+      const hdr = pop.querySelector('.modal-header') || pop;
+      makeDraggable(pop, hdr);
+    });
+    // 2. All full modals' inner dialog boxes (Bag, Craft, Skin, Blueprint, Settings, Admin, Chest, Furnace, Sign Board, NPC)
+    document.querySelectorAll('.modal > .modal-box').forEach((box) => {
+      const hdr = box.querySelector('.modal-header');
+      if (hdr) makeDraggable(box, hdr);
+    });
+    // 3. Floating HUD control cards (Elevator / Helicopter HUD, Train HUD)
+    const elevHud = document.getElementById('elevator-hud');
+    if (elevHud) makeDraggable(elevHud, elevHud.querySelector('.elev-hud-header') || elevHud.firstElementChild || elevHud);
+    const trainHud = document.getElementById('train-hud');
+    if (trainHud) makeDraggable(trainHud, trainHud.querySelector('.elev-hud-header') || trainHud.firstElementChild || trainHud);
   }
 
   _loadSkinIntoInputs(skin) {
