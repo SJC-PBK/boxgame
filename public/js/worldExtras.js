@@ -821,26 +821,37 @@ export class WorldExtras {
     g.add(floorMesh);
 
     const trimMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5, roughness: 0.4 });
-    const backPanel = new THREE.Mesh(new THREE.BoxGeometry(w - 0.08, 3.0, 0.08), new THREE.MeshStandardMaterial({
-      color: 0xcbd5e1, metalness: 0.55, roughness: 0.25
-    }));
-    backPanel.position.set(cx, 2.5, cfg.minZ + 0.08);
-    g.add(backPanel);
-
-    const railGeo = new THREE.BoxGeometry(0.08, 0.08, d - 0.3);
-    const railL = new THREE.Mesh(railGeo, trimMat);
-    railL.position.set(cfg.minX + 0.1, 1.95, cz);
-    const railR = new THREE.Mesh(railGeo, trimMat);
-    railR.position.set(cfg.maxX - 0.1, 1.95, cz);
-    g.add(railL, railR);
+    const panelMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.55, roughness: 0.25 });
+    const ledMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    // Place backPanel & LED bar strictly on the wall OPPOSITE doorFacing (0=N, 1=E, 2=S, 3=W) so it NEVER blocks the doorway!
+    const df = cfg.doorFacing !== undefined ? (cfg.doorFacing & 3) : 2;
+    if (df === 1 || df === 3) {
+      const backX = df === 1 ? (cfg.minX + 0.08) : (cfg.maxX - 0.08);
+      const ledX  = df === 1 ? (cfg.minX + 0.14) : (cfg.maxX - 0.14);
+      const backPanel = new THREE.Mesh(new THREE.BoxGeometry(0.08, 3.0, d - 0.08), panelMat);
+      backPanel.position.set(backX, 2.5, cz);
+      const ledBar = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.12, d - 0.4), ledMat);
+      ledBar.position.set(ledX, 3.6, cz);
+      const railGeo = new THREE.BoxGeometry(w - 0.3, 0.08, 0.08);
+      const railN = new THREE.Mesh(railGeo, trimMat); railN.position.set(cx, 1.95, cfg.minZ + 0.1);
+      const railS = new THREE.Mesh(railGeo, trimMat); railS.position.set(cx, 1.95, cfg.maxZ - 0.1);
+      g.add(backPanel, ledBar, railN, railS);
+    } else {
+      const backZ = df === 0 ? (cfg.maxZ - 0.08) : (cfg.minZ + 0.08);
+      const ledZ  = df === 0 ? (cfg.maxZ - 0.14) : (cfg.minZ + 0.14);
+      const backPanel = new THREE.Mesh(new THREE.BoxGeometry(w - 0.08, 3.0, 0.08), panelMat);
+      backPanel.position.set(cx, 2.5, backZ);
+      const ledBar = new THREE.Mesh(new THREE.BoxGeometry(w - 0.4, 0.12, 0.06), ledMat);
+      ledBar.position.set(cx, 3.6, ledZ);
+      const railGeo = new THREE.BoxGeometry(0.08, 0.08, d - 0.3);
+      const railL = new THREE.Mesh(railGeo, trimMat); railL.position.set(cfg.minX + 0.1, 1.95, cz);
+      const railR = new THREE.Mesh(railGeo, trimMat); railR.position.set(cfg.maxX - 0.1, 1.95, cz);
+      g.add(backPanel, ledBar, railL, railR);
+    }
 
     const ceilMesh = new THREE.Mesh(new THREE.BoxGeometry(w - 0.06, 0.14, d - 0.06), new THREE.MeshBasicMaterial({ color: 0xe0f2fe }));
     ceilMesh.position.set(cx, 4.05, cz);
     g.add(ceilMesh);
-
-    const ledBar = new THREE.Mesh(new THREE.BoxGeometry(w - 0.4, 0.12, 0.06), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
-    ledBar.position.set(cx, 3.6, cfg.minZ + 0.14);
-    g.add(ledBar);
 
     this.scene.add(g);
     return g;
