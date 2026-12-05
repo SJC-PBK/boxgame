@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three/three.module.min.js';
 import { TextureLibrary } from './textures.js?v=20261205e';
-import { WorldRenderer } from './worldRenderer.js?v=20261205e';
+import { WorldRenderer } from './worldRenderer.js?v=20261205f';
 import { RemotePlayers, createAvatarRig, applySkinToRig, setRigHeldItem } from './players.js';
 import { FirstPersonHand } from './heldItem.js';
 import { BlueprintProjector } from './blueprint.js';
@@ -21,8 +21,8 @@ window.addEventListener('contextmenu', (e) => {
 
 // Three.js scene setup
 const canvas = document.getElementById('game-canvas');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight);
 
 const scene = new THREE.Scene();
@@ -2407,6 +2407,17 @@ function updateMining(dt) {
 
 let lastTime = performance.now();
 let lastNetSend = 0;
+const _elElevHud = document.getElementById('elevator-hud');
+const _elElevLed = document.getElementById('elev-hud-floor');
+const _elElevBtns = _elElevHud ? [..._elElevHud.querySelectorAll('.elev-btn')] : [];
+const _elTrainHud = document.getElementById('train-hud');
+const _elTrainTitle = document.getElementById('train-hud-title');
+const _elTrainStatus = document.getElementById('train-hud-status');
+const _elTrainDisBtn = document.getElementById('btn-train-dismount');
+const _elTrainToggleBtn = document.getElementById('btn-train-toggle');
+let _lastElevHudSig = '';
+let _lastTrainUiSig = '';
+let _lastBrushPreviewKey = '';
 
 function animate(now) {
   requestAnimationFrame(animate);
@@ -2418,81 +2429,82 @@ function animate(now) {
     const isMoving = updatePhysics(dt);
     remotePlayers.update(dt);
     animalRenderer.update(dt);
-    // Update Real Moving Elevator HUD when inside or right outside elevator (Center 1-7F or Sandbox Celesville 1F/3F!)
-    const elElevHud = document.getElementById('elevator-hud');
-    if (elElevHud) {
+    // Update Real Moving Elevator / Helicopter HUD (cached DOM + dirty-checked for zero per-frame DOM thrashing!)
+    if (_elElevHud) {
       const showElev = (currentWorldMode === 'center' || currentWorldMode === 'sandbox') && (worldExtras.isInsideElevator(playerPos) || worldExtras.isNearElevator(playerPos));
-      elElevHud.classList.toggle('hidden', !showElev);
-      if (showElev) {
-        const es = worldExtras.getElevatorState();
-        if (es) {
+      const es = showElev ? worldExtras.getElevatorState() : null;
+      const elevSig = showElev && es ? `${es.id}:${es.floor}:${es.targetFloor}:${es.moving ? 1 : 0}` : 'hidden';
+      if (elevSig !== _lastElevHudSig) {
+        _lastElevHudSig = elevSig;
+        _elElevHud.classList.toggle('hidden', !showElev);
+        if (showElev && es) {
           const floorMap = new Map((es.config?.floors || []).map(f => [f.floor, f]));
-          const led = document.getElementById('elev-hud-floor');
-          if (led) {
+          if (_elElevLed) {
             const arrow = es.moving ? (es.targetFloor > es.floor ? '▲ ' : '▼ ') : '';
             const curDisp = es.moving ? es.targetFloor : es.floor;
             const curLabel = floorMap.get(curDisp)?.label || `${curDisp}F`;
-            led.textContent = `${arrow}${curLabel}`;
+            _elElevLed.textContent = `${arrow}${curLabel}`;
           }
-          elElevHud.querySelectorAll('.elev-btn').forEach((b) => {
+          for (const b of _elElevBtns) {
             const fn = Number(b.dataset.floor);
             const fDef = floorMap.get(fn);
             b.classList.toggle('hidden', floorMap.size > 0 && !fDef);
             b.textContent = fDef?.label || `${fn}F`;
             b.classList.toggle('active', fn === (es.moving ? es.targetFloor : es.floor));
-          });
+          }
         }
       }
     }
-    // Update Nearby Train Boarding & Retrieval HUD (Sandbox World, Elevator-style!)
-    const elTrainHud = document.getElementById('train-hud');
-    if (elTrainHud) {
+    // Update Nearby Train Boarding & Retrieval HUD (dirty-checked!)
+    if (_elTrainHud) {
       activeNearbyTrain = currentWorldMode === 'sandbox' ? worldExtras.getNearestTrain(playerPos, 6.2) : null;
       const ridePose = ridingTrain ? worldExtras.getTrainUnitPose(ridingTrain.trainId, ridingTrain.unitIndex) : null;
       if (ridingTrain && !ridePose) ridingTrain = null;
       const hudTrain = ridingTrain && ridePose
         ? { trainId: ridingTrain.trainId, unitCount: ridePose.unitCount, moving: ridePose.moving, lineId: ridePose.lineId, lineName: ridePose.lineName }
         : activeNearbyTrain;
-      elTrainHud.classList.toggle('hidden', !hudTrain);
-      if (hudTrain) {
-        const titleEl = document.getElementById('train-hud-title');
-        if (titleEl) titleEl.textContent = hudTrain.lineId && hudTrain.lineId !== 'classic' ? `🚇 ${hudTrain.lineName}` : '🚂 기차 탑승';
-        const statusEl = document.getElementById('train-hud-status');
-        if (statusEl) {
-          const rideLabel = ridingTrain
-            ? (ridingTrain.unitIndex === 0 ? '탑승: 기관차' : `탑승: ${ridingTrain.unitIndex}칸`)
-            : (hudTrain.moving ? '운행 중' : '정지');
-          statusEl.textContent = rideLabel;
-        }
-        const disBtn = document.getElementById('btn-train-dismount');
-        if (disBtn) disBtn.classList.toggle('hidden', !ridingTrain);
-        const toggleBtn = document.getElementById('btn-train-toggle');
-        if (toggleBtn) {
-          toggleBtn.classList.toggle('hidden', !ridingTrain);
-          toggleBtn.textContent = hudTrain.moving ? '⏸️ 정지' : '▶️ 출발';
-        }
-        const sig = `${hudTrain.trainId}:${hudTrain.unitCount}:${hudTrain.lineId || 'classic'}:${ridingTrain ? ridingTrain.unitIndex : -1}`;
-        if (sig !== _lastTrainHudSig) {
-          _lastTrainHudSig = sig;
-          const row = document.getElementById('train-car-btns');
-          if (row) {
-            row.innerHTML = '';
-            const maxUnits = Math.min(10, hudTrain.unitCount);
-            for (let u = 0; u < maxUnits; u++) {
-              const b = document.createElement('button');
-              b.type = 'button';
-              b.className = 'elev-btn' + (ridingTrain && ridingTrain.unitIndex === u ? ' active' : '');
-              b.textContent = u === 0 ? '🚂 기관차' : `${u}칸`;
-              b.addEventListener('click', (e) => {
-                e.stopPropagation();
-                boardTrainUnit(hudTrain.trainId, u);
-              });
-              row.appendChild(b);
-            }
+      const uiSig = hudTrain
+        ? `${hudTrain.trainId}:${hudTrain.moving ? 1 : 0}:${hudTrain.lineId || 'classic'}:${ridingTrain ? ridingTrain.unitIndex : -1}`
+        : 'hidden';
+      if (uiSig !== _lastTrainUiSig) {
+        _lastTrainUiSig = uiSig;
+        _elTrainHud.classList.toggle('hidden', !hudTrain);
+        if (hudTrain) {
+          if (_elTrainTitle) _elTrainTitle.textContent = hudTrain.lineId && hudTrain.lineId !== 'classic' ? `🚇 ${hudTrain.lineName}` : '🚂 기차 탑승';
+          if (_elTrainStatus) {
+            const rideLabel = ridingTrain
+              ? (ridingTrain.unitIndex === 0 ? '탑승: 기관차' : `탑승: ${ridingTrain.unitIndex}칸`)
+              : (hudTrain.moving ? '운행 중' : '정지');
+            _elTrainStatus.textContent = rideLabel;
           }
-          renderSubwayLineChips('train-hud-lines', hudTrain.lineId || 'classic', (line) => {
-            send({ type: 'train_set_line', trainId: hudTrain.trainId, lineId: line.id });
-          });
+          if (_elTrainDisBtn) _elTrainDisBtn.classList.toggle('hidden', !ridingTrain);
+          if (_elTrainToggleBtn) {
+            _elTrainToggleBtn.classList.toggle('hidden', !ridingTrain);
+            _elTrainToggleBtn.textContent = hudTrain.moving ? '⏸️ 정지' : '▶️ 출발';
+          }
+          const sig = `${hudTrain.trainId}:${hudTrain.unitCount}:${hudTrain.lineId || 'classic'}:${ridingTrain ? ridingTrain.unitIndex : -1}`;
+          if (sig !== _lastTrainHudSig) {
+            _lastTrainHudSig = sig;
+            const row = document.getElementById('train-car-btns');
+            if (row) {
+              row.innerHTML = '';
+              const maxUnits = Math.min(10, hudTrain.unitCount);
+              for (let u = 0; u < maxUnits; u++) {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'elev-btn' + (ridingTrain && ridingTrain.unitIndex === u ? ' active' : '');
+                b.textContent = u === 0 ? '🚂 기관차' : `${u}칸`;
+                b.addEventListener('click', (e) => {
+                  e.stopPropagation();
+                  boardTrainUnit(hudTrain.trainId, u);
+                });
+                row.appendChild(b);
+              }
+            }
+            renderSubwayLineChips('train-hud-lines', hudTrain.lineId || 'classic', (line) => {
+              send({ type: 'train_set_line', trainId: hudTrain.trainId, lineId: line.id });
+            });
+          }
         }
       }
     }
@@ -2611,10 +2623,15 @@ function animate(now) {
       const ratio = miningTargetKey && Number.isFinite(miningDuration) ? Math.min(1, miningElapsed / miningDuration) : 0;
       worldRenderer.updateHighlight(currentHit, ratio);
       const heldDef = catalog[ui.getActiveItemId()];
-      if (currentHit && !isSingleBrush(brushPresets[brushModeIdx]) && heldDef?.kind === 'block') {
-        worldRenderer.updateBrushPreview(computeBrushPositions(currentHit.placeX, currentHit.placeY, currentHit.placeZ));
-      } else {
-        worldRenderer.updateBrushPreview(null);
+      const activePreset = brushPresets[brushModeIdx];
+      const showBrush = !!(currentHit && !isSingleBrush(activePreset) && heldDef?.kind === 'block');
+      const brushKey = showBrush
+        ? `${currentHit.placeX},${currentHit.placeY},${currentHit.placeZ},${brushModeIdx},${Math.abs(Math.sin(yaw)) > Math.abs(Math.cos(yaw)) ? 1 : 0}`
+        : 'none';
+      if (brushKey !== _lastBrushPreviewKey) {
+        _lastBrushPreviewKey = brushKey;
+        if (showBrush) worldRenderer.updateBrushPreview(computeBrushPositions(currentHit.placeX, currentHit.placeY, currentHit.placeZ));
+        else worldRenderer.updateBrushPreview(null);
       }
       worldRenderer.updateParticles(dt);
     }

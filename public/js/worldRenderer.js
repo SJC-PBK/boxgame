@@ -45,6 +45,9 @@ export class WorldRenderer {
     this.viewRadius = 5; // chunks around player (5 -> 11x11 = 176x176 blocks)
     this.grid = null;    // Used in fixed RLE mode (Job Village)
     this.deltas = new Map();
+    this.chunkDeltas = new Map(); // "cx,cz" -> Map<localIdx, num> for zero-alloc O(1) chunk generation!
+    this._lastStreamKey = '';
+    this._streamAllLoaded = false;
     this.facings = new Map(); // "x,y,z" -> 0(N) | 1(E) | 2(S) | 3(W)
     this.chunkData = new Map(); // "cx,cz" -> Uint8Array(16 * sizeY * 16)
     this.chunkGroups = new Map();
@@ -203,21 +206,45 @@ export class WorldRenderer {
     const lights = [];
     const baseX = cx * CHUNK_SIZE;
     const baseZ = cz * CHUNK_SIZE;
+    const minY = this.bounds.minY;
+    const maxY = this.bounds.maxY;
+    const idToNum = this.idToNum;
+    const lightColorNum = this.lightColorNum;
 
+    // 1. Fill deterministic base terrain (ZERO string allocations!)
     for (let lz = 0; lz < CHUNK_SIZE; lz++) {
       const wz = baseZ + lz;
       if (wz < this.bounds.minZ || wz > this.bounds.maxZ) continue;
       for (let lx = 0; lx < CHUNK_SIZE; lx++) {
         const x = baseX + lx;
         if (x < this.bounds.minX || x > this.bounds.maxX) continue;
-        for (let y = this.bounds.minY; y <= this.bounds.maxY; y++) {
-          const k = `${x},${y},${wz}`;
-          const id = this.deltas.has(k) ? this.deltas.get(k) : getBaseBlock(x, y, wz);
+        for (let y = minY; y <= maxY; y++) {
+          const id = getBaseBlock(x, y, wz);
           if (id) {
-            const num = this.idToNum[id] || 0;
-            data[this._chunkLocalIdx(lx, y, lz)] = num;
-            const lp = this.lightColorNum[num];
-            if (lp) lights.push({ x, y, z: wz, level: lp.level, r: lp.r, g: lp.g, b: lp.b });
+            const num = idToNum[id] || 0;
+            if (num) data[this._chunkLocalIdx(lx, y, lz)] = num;
+          }
+        }
+      }
+    }
+
+    // 2. Overlay only the deltas belonging to THIS chunk (O(chunk_deltas) instead of 24,576 lookups!)
+    const cDeltas = this.chunkDeltas.get(ck);
+    if (cDeltas) {
+      for (const [idx, num] of cDeltas.entries()) {
+        data[idx] = num;
+      }
+    }
+
+    // 3. Scan light sources directly from the finalized Uint8Array
+    for (let y = minY; y <= maxY; y++) {
+      for (let lz = 0; lz < CHUNK_SIZE; lz++) {
+        const wz = baseZ + lz;
+        for (let lx = 0; lx < CHUNK_SIZE; lx++) {
+          const num = data[this._chunkLocalIdx(lx, y, lz)];
+          if (num !== 0) {
+            const lp = lightColorNum[num];
+            if (lp) lights.push({ x: baseX + lx, y, z: wz, level: lp.level, r: lp.r, g: lp.g, b: lp.b });
           }
         }
       }
@@ -537,8 +564,23 @@ export class WorldRenderer {
     this.grid = null;
     this._clearAllChunks();
     this.deltas.clear();
+    this.chunkDeltas.clear();
+    this._lastStreamKey = '';
+    this._streamAllLoaded = false;
     for (const [k, v] of Object.entries(deltasObj || {})) {
       this.deltas.set(k, v);
+      const c1 = k.indexOf(',');
+      const c2 = k.indexOf(',', c1 + 1);
+      const x = Number(k.slice(0, c1));
+      const y = Number(k.slice(c1 + 1, c2));
+      const z = Number(k.slice(c2 + 1));
+      if (y < this.bounds.minY || y > this.bounds.maxY) continue;
+      const cx = Math.floor(x / CHUNK_SIZE);
+      const cz = Math.floor(z / CHUNK_SIZE);
+      const ck = `${cx},${cz}`;
+      let map = this.chunkDeltas.get(ck);
+      if (!map) { map = new Map(); this.chunkDeltas.set(ck, map); }
+      map.set(this._chunkLocalIdx(x - cx * CHUNK_SIZE, y, z - cz * CHUNK_SIZE), v ? (this.idToNum[v] || 0) : 0);
     }
     // Synchronously build immediate 3x3 chunks around spawn so the ground & plaza lights are ready on frame 1!
     const pcx = Math.floor((initialPos?.x || 0) / CHUNK_SIZE);
@@ -555,57 +597,63 @@ export class WorldRenderer {
     }
   }
 
-  // Called each frame: streams in up to 3 nearest chunks & unloads distant chunks
+  // Called each frame: streams in nearest chunks & unloads distant chunks (O(1) fast-path when stationary!)
   updateStreaming(playerPos) {
     if (!this.streaming) return;
     const pcx = Math.floor(playerPos.x / CHUNK_SIZE);
     const pcz = Math.floor(playerPos.z / CHUNK_SIZE);
     const r = this.viewRadius;
-    const unloadR = r + 2;
+    const streamKey = `${pcx},${pcz},${r}`;
+    if (this._streamAllLoaded && streamKey === this._lastStreamKey) return;
 
+    const unloadR = r + 2;
     const minCx = Math.floor(this.bounds.minX / CHUNK_SIZE);
     const maxCx = Math.floor(this.bounds.maxX / CHUNK_SIZE);
     const minCz = Math.floor(this.bounds.minZ / CHUNK_SIZE);
     const maxCz = Math.floor(this.bounds.maxZ / CHUNK_SIZE);
 
-    // 1. Unload distant chunks
-    for (const ck of [...this.chunkGroups.keys()]) {
-      const [cx, cz] = ck.split(',').map(Number);
-      if (Math.abs(cx - pcx) > unloadR || Math.abs(cz - pcz) > unloadR) {
-        const g = this.chunkGroups.get(ck);
-        if (g) { this._disposeGroup(g); this.worldGroup.remove(g); }
-        this.chunkGroups.delete(ck);
-        this.chunkData.delete(ck);
-        this.chunkLights.delete(ck);
-        this.chunkLightScalar.delete(ck);
-      }
-    }
-
-    // 2. Find closest unloaded chunks within viewRadius
-    const missing = [];
-    for (let dx = -r; dx <= r; dx++) {
-      for (let dz = -r; dz <= r; dz++) {
-        if (dx * dx + dz * dz > r * r + 2) continue;
-        const cx = pcx + dx, cz = pcz + dz;
-        if (cx < minCx || cx > maxCx || cz < minCz || cz > maxCz) continue;
-        const ck = `${cx},${cz}`;
-        if (!this.chunkGroups.has(ck)) {
-          missing.push({ cx, cz, distSq: dx * dx + dz * dz });
+    // 1. Unload distant chunks only when player crosses into a new chunk or viewRadius changes
+    if (streamKey !== this._lastStreamKey) {
+      this._lastStreamKey = streamKey;
+      this._streamAllLoaded = false;
+      for (const ck of [...this.chunkGroups.keys()]) {
+        const comma = ck.indexOf(',');
+        const cx = Number(ck.slice(0, comma));
+        const cz = Number(ck.slice(comma + 1));
+        if (Math.abs(cx - pcx) > unloadR || Math.abs(cz - pcz) > unloadR) {
+          const g = this.chunkGroups.get(ck);
+          if (g) { this._disposeGroup(g); this.worldGroup.remove(g); }
+          this.chunkGroups.delete(ck);
+          this.chunkData.delete(ck);
+          this.chunkLights.delete(ck);
+          this.chunkLightScalar.delete(ck);
         }
       }
     }
 
-    if (missing.length === 0) return;
-    missing.sort((a, b) => a.distSq - b.distSq);
-
-    const budget = 1; // Build 1 chunk per frame for stutter-free 60fps streaming
-    const relightNeighbors = new Set();
-    for (let i = 0; i < Math.min(budget, missing.length); i++) {
-      const { cx, cz } = missing[i];
-      this._ensureChunkData(cx, cz);
-      this.rebuildChunk(cx, cz);
+    // 2. Find closest unloaded chunk within viewRadius
+    let bestCx = 0, bestCz = 0, bestDistSq = Infinity;
+    for (let dx = -r; dx <= r; dx++) {
+      for (let dz = -r; dz <= r; dz++) {
+        const dSq = dx * dx + dz * dz;
+        if (dSq > r * r + 2 || dSq >= bestDistSq) continue;
+        const cx = pcx + dx, cz = pcz + dz;
+        if (cx < minCx || cx > maxCx || cz < minCz || cz > maxCz) continue;
+        if (!this.chunkGroups.has(`${cx},${cz}`)) {
+          bestDistSq = dSq;
+          bestCx = cx;
+          bestCz = cz;
+        }
+      }
     }
-    void relightNeighbors;
+
+    if (bestDistSq === Infinity) {
+      this._streamAllLoaded = true;
+      return;
+    }
+
+    this._ensureChunkData(bestCx, bestCz);
+    this.rebuildChunk(bestCx, bestCz);
   }
 
   _writeBlockInternal(x, y, z, blockId) {
@@ -624,11 +672,14 @@ export class WorldRenderer {
     } else {
       const k = `${x},${y},${z}`;
       this.deltas.set(k, blockId || null);
+      const localIdx = this._chunkLocalIdx(x - cx * CHUNK_SIZE, y, z - cz * CHUNK_SIZE);
+      let cMap = this.chunkDeltas.get(ck);
+      if (!cMap) { cMap = new Map(); this.chunkDeltas.set(ck, cMap); }
+      cMap.set(localIdx, num);
       const data = this.chunkData.get(ck);
       if (data) {
-        const idx = this._chunkLocalIdx(x - cx * CHUNK_SIZE, y, z - cz * CHUNK_SIZE);
-        oldNum = data[idx];
-        data[idx] = num;
+        oldNum = data[localIdx];
+        data[localIdx] = num;
       }
     }
 

@@ -170,12 +170,16 @@ for (const [k, v] of store.deltas.entries()) {
 // 10Hz real-time Train Physics, Automated Subway, Action-Card, Auto Crossing Gate & Animal Push Tick Loop
 setInterval(() => {
   const subwayMoved = subwayCtrl.tick();
+  let hasSandboxPlayers = false;
+  for (const p of players.values()) {
+    if (p.world === 'sandbox') { hasSandboxPlayers = true; break; }
+  }
   const { anyMoved: manualMoved, events, switchChanges } = trains.tick(0.1);
   const anyMoved = manualMoved || subwayMoved;
-  if (switchChanges && switchChanges.length > 0) {
+  if (switchChanges && switchChanges.length > 0 && hasSandboxPlayers) {
     broadcast({ type: 'blocks_batch', changes: switchChanges, by: 'TrainSwitch' }, null, 'sandbox');
   }
-  const allTrains = (anyMoved || railGateKeys.size > 0) ? trains.serializeAll() : null;
+  const allTrains = (hasSandboxPlayers && (anyMoved || railGateKeys.size > 0)) ? trains.serializeAll() : null;
 
   if (anyMoved && allTrains) {
     broadcast({ type: 'trains_update', trains: allTrains }, null, 'sandbox');
