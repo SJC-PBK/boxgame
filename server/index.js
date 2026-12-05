@@ -728,9 +728,22 @@ function igniteFlattenBombAt(x, y, z, isAdmin, delayMs = 2200) {
   return true;
 }
 
+const SABO_SWORD_VIP_NICKNAMES = new Set(['보리스', '톰톰']);
+
+function isSaboSwordVip(p) {
+  return !!p && p.world === 'sandbox' && SABO_SWORD_VIP_NICKNAMES.has(p.nickname);
+}
+
+function canUseSaboSword(p) {
+  if (!p || p.world !== 'sandbox') return false;
+  if (p.isAdmin && store.config.saboSwordEnabled) return true;
+  if (isSaboSwordVip(p) && p.personalSaboSword) return true;
+  return false;
+}
+
 function syncSaboSwordForPlayer(p) {
   if (!p || p.world !== 'sandbox' || !p.tools) return;
-  if (p.isAdmin && store.config.saboSwordEnabled) {
+  if (canUseSaboSword(p)) {
     p.tools.sword = 'sabo_sword';
   } else {
     delete p.tools.sword;
@@ -2704,7 +2717,7 @@ wss.on('connection', (ws) => {
           ? player.tools[toolType]
           : ((Number.isInteger(idx) && idx >= 0 && idx < BAG_SIZE) ? player.bag[idx]?.block : null);
         const heldDef = heldId ? ITEMS[heldId] : null;
-        const isSaboSword = heldId === 'sabo_sword' && player.isAdmin && store.config.saboSwordEnabled;
+        const isSaboSword = heldId === 'sabo_sword' && canUseSaboSword(player);
         if (!bDef || (!Number.isFinite(bDef.hardness) && !(isSaboSword && existing !== 'bedrock'))) {
           send(ws, { type: 'toast', level: 'warn', text: '이 블록은 부술 수 없습니다.' });
           return;
@@ -3568,17 +3581,26 @@ wss.on('connection', (ws) => {
           return;
         }
         if (text === '/사보검') {
-          if (!player.isAdmin) {
-            send(ws, { type: 'toast', level: 'warn', text: '🔒 /사보검 명령어는 관리자만 사용할 수 있습니다.' });
+          if (player.isAdmin) {
+            const updated = store.setConfig({ saboSwordEnabled: !store.config.saboSwordEnabled });
+            broadcast({ type: 'config_update', config: updated });
+            syncSaboSwordForAllAdmins();
+            send(ws, {
+              type: 'toast', level: updated.saboSwordEnabled ? 'success' : 'info',
+              text: updated.saboSwordEnabled ? '⚔️ 사보검 활성화! Q키로 사보검을 꺼내 모든 블록을 1방에 부술 수 있습니다.' : '⚔️ 사보검이 비활성화되었습니다.'
+            });
             return;
           }
-          const updated = store.setConfig({ saboSwordEnabled: !store.config.saboSwordEnabled });
-          broadcast({ type: 'config_update', config: updated });
-          syncSaboSwordForAllAdmins();
-          send(ws, {
-            type: 'toast', level: updated.saboSwordEnabled ? 'success' : 'info',
-            text: updated.saboSwordEnabled ? '⚔️ 사보검 활성화! Q키로 사보검을 꺼내 모든 블록을 1방에 부술 수 있습니다.' : '⚔️ 사보검이 비활성화되었습니다.'
-          });
+          if (isSaboSwordVip(player)) {
+            player.personalSaboSword = !player.personalSaboSword;
+            syncSaboSwordForPlayer(player);
+            send(ws, {
+              type: 'toast', level: player.personalSaboSword ? 'success' : 'info',
+              text: player.personalSaboSword ? '⚔️ 사보검 활성화! Q키로 사보검을 꺼내 모든 블록을 1방에 부술 수 있습니다.' : '⚔️ 사보검이 비활성화되었습니다.'
+            });
+            return;
+          }
+          send(ws, { type: 'toast', level: 'warn', text: '🔒 /사보검 명령어는 관리자만 사용할 수 있습니다.' });
           return;
         }
         if (text === '/time day' || text === '/낮') {
