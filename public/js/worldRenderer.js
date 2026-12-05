@@ -1137,7 +1137,7 @@ export class WorldRenderer {
               const pIdx = this._padIdx(x - minPX, y, z - minPZ);
               lr = padR[pIdx]; lg = padG[pIdx]; lb = padB[pIdx];
             }
-            const fDir = this.facings.get(`${x},${y},${z}`) || 2;
+            const fDir = this.facings.get(`${x},${y},${z}`) ?? 2;
             // Tall sleek Korean indoor fire hydrant cabinet + glowing red emergency alarm bell & push button on top!
             if (fDir === 0) {
               pushSubBox(blockId, x, y, z, 0.16, 0, 0.62, 0.84, 1.38, 0.98, lr, lg, lb, 0.05);
@@ -1161,7 +1161,7 @@ export class WorldRenderer {
               const pIdx = this._padIdx(x - minPX, y, z - minPZ);
               lr = padR[pIdx]; lg = padG[pIdx]; lb = padB[pIdx];
             }
-            const fDir = this.facings.get(`${x},${y},${z}`) || 2;
+            const fDir = this.facings.get(`${x},${y},${z}`) ?? 2;
             // Sleek wall-mounted push button (dark plate + raised colored cap)
             if (fDir === 0) {
               pushSubBox('stone', x, y, z, 0.26, 0.30, 0.90, 0.74, 0.70, 1.0, lr, lg, lb, 0.06);
@@ -1354,7 +1354,7 @@ export class WorldRenderer {
               const pIdx = this._padIdx(x - minPX, y, z - minPZ);
               lr = padR[pIdx]; lg = padG[pIdx]; lb = padB[pIdx];
             }
-            const fDir = this.facings.get(`${x},${y},${z}`) || 2;
+            const fDir = this.facings.get(`${x},${y},${z}`) ?? 2;
             // Fixed directional wooden signpost (post + flat board oriented by facing)
             pushSubBox('wood', x, y, z, 0.44, 0, 0.44, 0.56, 0.48, 0.56, lr, lg, lb, 0.08);
             if (fDir === 0 || fDir === 2) {
