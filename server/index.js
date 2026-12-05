@@ -128,7 +128,7 @@ const DEFAULT_WARP_BEACONS = [
   { x: 188, y: 39, z: 115, name: '🚒 행복소방서' }
 ];
 
-const SANDBOX_BUILD_VERSION = 'v10-emergency-stairs-jail';
+const SANDBOX_BUILD_VERSION = 'v11-fire-stairs-open';
 if (store.config.sandboxBuildVersion !== SANDBOX_BUILD_VERSION) {
   if (!store.config.sandboxBuildVersion) {
     const resC = stampCenterIntoSandbox(store, SANDBOX_CENTER_ORIGIN);
@@ -137,17 +137,25 @@ if (store.config.sandboxBuildVersion !== SANDBOX_BUILD_VERSION) {
     console.log(`[SandboxBuilds] Stamped 5F Semi-Basement Villa: ${resV.placed} blocks.`);
     stampSampleTrainLoop(store, trains);
   }
-  if (!['v6-celesville-mirror-elev', 'v7-seoul-subway-2stations', 'v8-police-fire-helipads', 'v9-subway-fix-warp-beacons'].includes(store.config.sandboxBuildVersion)) {
+  if (!['v6-celesville-mirror-elev', 'v7-seoul-subway-2stations', 'v8-police-fire-helipads', 'v9-subway-fix-warp-beacons', 'v10-emergency-stairs-jail'].includes(store.config.sandboxBuildVersion)) {
     const resApt = stampCelesvilleIntoSandbox(store, SANDBOX_CELESVILLE_ORIGIN);
     console.log(`[SandboxBuilds] Stamped 10F Woojin Celesville Apt at (${SANDBOX_CELESVILLE_ORIGIN.x}, ${SANDBOX_CELESVILLE_ORIGIN.y}, ${SANDBOX_CELESVILLE_ORIGIN.z}): ${resApt.placed} blocks.`);
   }
-  if (store.config.sandboxBuildVersion !== 'v9-subway-fix-warp-beacons') {
+  if (!['v9-subway-fix-warp-beacons', 'v10-emergency-stairs-jail'].includes(store.config.sandboxBuildVersion)) {
     const subCount = stampSubwaySystem(store);
     console.log(`[SubwaySystem] Re-stamped 2 underground Seoul Metro stations (entrance pit fixed): ${subCount} blocks.`);
   }
-  // Re-stamp Police & Fire Stations (fixes stairwell gaps + adds 2F Police Holding Cells / Jail!)
-  const emgCount = stampEmergencyBuildings(store);
-  console.log(`[EmergencyBuildings] Re-stamped Police & Fire Stations (stairs fixed + 2F Jail added): ${emgCount} blocks.`);
+  if (store.config.sandboxBuildVersion === 'v10-emergency-stairs-jail') {
+    // Preserve user's in-game Police Station edits; clear ONLY the blocking glass blocks at Fire Station 2F & 3F stair entrances!
+    for (const fy of [44, 49]) {
+      store.setBlock(196, fy, 100, null, 'EmergencySystem');
+      store.setBlock(197, fy, 100, null, 'EmergencySystem');
+    }
+    console.log('[EmergencyBuildings] Opened Fire Station 2F & 3F stair entrances (preserving Police Station edits).');
+  } else {
+    const emgCount = stampEmergencyBuildings(store);
+    console.log(`[EmergencyBuildings] Stamped Police & Fire Stations: ${emgCount} blocks.`);
+  }
   // Ensure invisible admin-only Warp Beacons are present at all major landmarks!
   for (const wb of DEFAULT_WARP_BEACONS) {
     store.setBlock(wb.x, wb.y, wb.z, 'warp_beacon', 'System');

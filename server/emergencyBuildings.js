@@ -258,11 +258,12 @@ export function stampEmergencyBuildings(store) {
           set(stX + 1, hy, sz, null);
         }
       }
-      // Glass safety railings on next floor along West edge (stX-1, oz+3..oz+7) & South edge (oz+8) so nobody falls in!
+      // Glass safety railings on next floor along West edge (stX-1, oz+3..oz+7) only!
+      // Keep South edge (oz+8) OPEN so players can walk straight onto the next flight of stairs!
       if (f < 2) {
         for (let dz = 3; dz <= 7; dz++) set(stX - 1, nextY + 1, oz + dz, 'glass');
-        set(stX, nextY + 1, oz + 8, 'glass');
-        set(stX + 1, nextY + 1, oz + 8, 'glass');
+        set(stX, nextY + 1, oz + 8, null);
+        set(stX + 1, nextY + 1, oz + 8, null);
       }
     }
     // Rooftop stair kiosk glass enclosure with clean West exit doorway at the top landing (stX-1, oz+2)
