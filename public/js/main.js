@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three/three.module.min.js';
 import { TextureLibrary } from './textures.js?v=20261205e';
-import { WorldRenderer } from './worldRenderer.js?v=20261205k';
+import { WorldRenderer } from './worldRenderer.js?v=20261205m';
 import { RemotePlayers, createAvatarRig, applySkinToRig, setRigHeldItem } from './players.js?v=20261205h';
 import { FirstPersonHand } from './heldItem.js?v=20261205h';
 import { BlueprintProjector } from './blueprint.js';

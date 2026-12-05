@@ -2586,6 +2586,16 @@ wss.on('connection', (ws) => {
         };
         const changes = [{ x, y, z, block: blockId, facing: nextFacing }];
         applyFacing(x, y, z, blockId);
+        // Update sign_fixed text plane facing & broadcast signs_update!
+        if (blockId === 'sign_fixed') {
+          const sMap = isCenter ? centerWorld.signs : store.signs;
+          if (sMap[k]) {
+            sMap[k].facing = nextFacing;
+            sMap[k].fixed = true;
+            if (!isCenter) store._scheduleSave('signs', 100);
+            broadcast({ type: 'signs_update', signs: sMap }, null, player.world);
+          }
+        }
         // Rotate paired upper/lower half of 1x2 doors together
         if (blockId.startsWith('door_') || blockId.startsWith('psd_')) {
           if (targetStore.inBounds(x, y + 1, z) && targetStore.getBlock(x, y + 1, z) === blockId) {

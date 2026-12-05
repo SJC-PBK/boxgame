@@ -1042,8 +1042,11 @@ export class WorldRenderer {
               else pushSubBox(blockId, x, y, z, 0.72, 0.44, 0.04, 0.96, 0.92, 0.96, lr, lg, lb, 0.06);
             } else if (blockId === 'furn_tv_screen') {
               // Sleek wide dark display board / electronic whiteboard (4-way)
-              if (fDir === 0 || fDir === 2) pushSubBox(blockId, x, y, z, 0.02, 0.12, 0.42, 0.98, 0.96, 0.58, lr, lg, lb, 0.04);
-              else pushSubBox(blockId, x, y, z, 0.42, 0.12, 0.02, 0.58, 0.96, 0.98, lr, lg, lb, 0.04);
+              // Wall-mounted 4-way flat-screen TV monitor
+              if (fDir === 0) pushSubBox(blockId, x, y, z, 0.02, 0.12, 0.84, 0.98, 0.96, 0.98, lr, lg, lb, 0.04);
+              else if (fDir === 1) pushSubBox(blockId, x, y, z, 0.02, 0.12, 0.02, 0.16, 0.96, 0.98, lr, lg, lb, 0.04);
+              else if (fDir === 2) pushSubBox(blockId, x, y, z, 0.02, 0.12, 0.02, 0.98, 0.96, 0.16, lr, lg, lb, 0.04);
+              else pushSubBox(blockId, x, y, z, 0.84, 0.12, 0.02, 0.98, 0.96, 0.98, lr, lg, lb, 0.04);
             } else if (blockId === 'furn_ceiling_ac') {
               // Slim 4-way ceiling cassette air conditioner unit
               pushSubBox(blockId, x, y, z, 0.06, 0.78, 0.06, 0.94, 0.99, 0.94, lr, lg, lb, 0.04);
