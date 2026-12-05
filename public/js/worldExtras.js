@@ -893,7 +893,7 @@ export class WorldExtras {
       receivedAt: performance.now()
     };
     if (!this._activeElevId) this._activeElevId = id;
-    this._updateElevator(dt);
+    this._updateElevator(0);
   }
 
   _updateElevator(dt = 0.016) {
