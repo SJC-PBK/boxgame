@@ -1100,3 +1100,218 @@ export function stampCelesvilleIntoSandbox(store, origin = SANDBOX_CELESVILLE_OR
   store.saveNow('signs');
   return { placed, origin };
 }
+
+// Surgical Update for Woojin Celesville:
+// 1. Preserves user's hand-built 1F->3F stairs (X=57..60, Z=29..41, Y=37..45) untouched!
+// 2. Removes old elevator shaft (X=63..67, Z=43..46) and moves 1F<->3F elevator to (58, 37, 48) (X=57..59, Z=48..50, doors at Z=47 facing North!)
+// 3. Rotates the exact 3F mirror-symmetric 301호 & 302호 floor plan 90° so walking South off the stairs toward the elevator puts:
+//    - LEFT  (East, +X: 61..75, Z=33..56) = 301호 (door at 61, 47, 44)
+//    - RIGHT (West, -X: 55..41, Z=33..56) = 302호 (door at 55, 47, 44)
+//    - FRONT (South, +Z: 57..59, Z=48..50) = New Elevator (1F <-> 3F)
+export function applyCelesvilleElevatorAnd3FUpdate(store) {
+  let placed = 0;
+  const set = (x, y, z, id, facing = undefined) => {
+    if (!store.inBounds(x, y, z)) return;
+    store.setBlock(x, y, z, id, 'CelesvilleUpdate');
+    if (facing !== undefined) store.setFacing(x, y, z, facing & 3);
+    placed++;
+  };
+  const fill = (x1, y1, z1, x2, y2, z2, id, facing = undefined) => {
+    const minx = Math.min(x1, x2), maxx = Math.max(x1, x2);
+    const miny = Math.min(y1, y2), maxy = Math.max(y1, y2);
+    const minz = Math.min(z1, z2), maxz = Math.max(z1, z2);
+    for (let y = miny; y <= maxy; y++) {
+      for (let x = minx; x <= maxx; x++) {
+        for (let z = minz; z <= maxz; z++) {
+          set(x, y, z, id, facing);
+        }
+      }
+    }
+  };
+  const door = (x, y, z, id = 'door_closed', f = 0) => {
+    set(x, y, z, id, f);
+    set(x, y + 1, z, id, f);
+  };
+  const sign = (x, y, z, text, f = 0) => {
+    set(x, y, z, 'sign_fixed', f);
+    store.signs[`${x},${y},${z}`] = { x, y, z, text, author: 'System', fixed: true, facing: f };
+  };
+
+  // 1. Remove & seal old elevator shaft (X=63..67, Z=43..46) on 1F (Y=36..40), 2F (Y=41..45), 3F (Y=46..50)
+  for (const fy of [36, 41, 46]) {
+    fill(63, fy, 43, 67, fy, 46, fy === 36 ? 'stone' : 'wool_white');
+    fill(63, fy + 1, 43, 67, fy + 4, 46, null);
+    // Cleanly remove old elevator call button at (62, fy+2, 45)
+    set(62, fy + 2, 45, null);
+    set(62, fy + 3, 44, null);
+  }
+
+  // 2. Clear old 3F interior (Y=46..50, X=48..72, Z=28..61) while keeping user's stair arrival opening (X=57..58, Z=40) intact!
+  fill(48, 46, 28, 72, 50, 61, null);
+  // Restore 3F base slab & 4F floor slab (Y=51) across full rotated 3F footprint (X=40..76, Z=32..57)
+  fill(40, 46, 32, 76, 46, 57, 'wool_white');
+  fill(40, 51, 32, 76, 51, 57, 'wool_white');
+  // Preserve stair arrival opening at (X=57..58, Z=38..41, Y=46) so player steps right off user's top step (Y=45, Z=40) onto 3F hallway (Z=41..42)!
+  fill(57, 46, 38, 58, 46, 40, null);
+  // Restore clean outer walls around the rotated 3F (X=40..76, Z=32..57, Y=47..50)
+  fill(40, 47, 32, 76, 50, 32, 'wool_white'); // North wall
+  fill(40, 47, 57, 76, 50, 57, 'wool_white'); // South wall
+  fill(40, 47, 32, 40, 50, 57, 'wool_white'); // West outer wall (302호)
+  fill(76, 47, 32, 76, 50, 57, 'wool_white'); // East outer wall (301호)
+  // Large residential windows on East, West, North, South exterior walls
+  fill(40, 48, 35, 40, 49, 54, 'glass');
+  fill(76, 48, 35, 76, 49, 54, 'glass');
+  fill(43, 48, 57, 53, 49, 57, 'glass');
+  fill(63, 48, 57, 73, 49, 57, 'glass');
+  fill(43, 48, 32, 53, 49, 32, 'glass');
+  fill(63, 48, 32, 73, 49, 32, 'glass');
+
+  // 3. Build 3F Central Hallway (X=56..60, Z=38..47) + Stair safety railings
+  fill(56, 46, 41, 60, 46, 47, 'wool_white');
+  // Enclosing hallway walls separating East (301호, X=61) and West (302호, X=55)
+  fill(55, 47, 33, 55, 50, 56, 'wool_white');
+  fill(61, 47, 33, 61, 50, 56, 'wool_white');
+  set(58, 50, 44, 'lamp');
+  set(58, 50, 46, 'lamp');
+  sign(58, 49, 41, '🏢 우진셀레스빌 3층\n◀ 왼쪽: 301호  |  우측: 302호 ▶\n▼ 정면: 엘리베이터', 2);
+
+  // 4. Stamp Exact 90°-Rotated 301호 (East/Left, X=61..75) & 302호 (West/Right, X=55..41)!
+  const buildRotatedUnit = (isEast, unitLabel) => {
+    // Original unit local coords: uX in 0..23 (width), uZ in 0..14 (depth, 14 = hallway door wall, 0 = outer wall)
+    // East (301호): uZ=14 -> X=61, uZ=0 -> X=75; uX=0 -> Z=33, uX=23 -> Z=56
+    // West (302호): uZ=14 -> X=55, uZ=0 -> X=41; uX=0 -> Z=33, uX=23 -> Z=56 (exact mirror across X=58!)
+    const mx = (uZ) => isEast ? (61 + (14 - uZ)) : (55 - (14 - uZ));
+    const mz = (uX) => 33 + uX;
+    const rotF = (f) => {
+      if (f === undefined) return f;
+      const d = f & 3;
+      // Original: 0=N(-uZ toward outer), 1=E(+uX), 2=S(+uZ toward hall), 3=W(-uX)
+      // East: -uZ -> +X(1), +uX -> +Z(2), +uZ -> -X(3), -uX -> -Z(0)
+      // West: -uZ -> -X(3), +uX -> +Z(2), +uZ -> +X(1), -uX -> -Z(0)
+      if (isEast) return [1, 2, 3, 0][d];
+      return [3, 2, 1, 0][d];
+    };
+    const y0 = 46;
+    const uSet = (uX, dy, uZ, id, f) => set(mx(uZ), y0 + dy, mz(uX), id, rotF(f));
+    const uFill = (x0, ya, z0, x1, yb, z1, id, f) => fill(mx(z0), y0 + ya, mz(x0), mx(z1), y0 + yb, mz(x1), id, rotF(f));
+    const uDoor = (uX, dy, uZ, id, f) => door(mx(uZ), y0 + dy, mz(uX), id, rotF(f));
+
+    // Floors (exact 1:1 original floor plan!)
+    uFill(1, 0, 5, 20, 0, 13, 'planks');       // Living & Kitchen
+    uFill(16, 0, 1, 20, 0, 5, 'sand');         // Master Bedroom (안방)
+    uFill(4, 0, 1, 9, 0, 4, 'sand');           // Bedroom 2 (침실2)
+    uFill(4, 0, 10, 9, 0, 13, 'sand');         // Bedroom 3 (침실3)
+    uFill(10, 0, 1, 12, 0, 4, 'wool_white');   // Main Bathroom
+    uFill(13, 0, 1, 15, 0, 3, 'wool_white');   // En-suite Bathroom
+    uFill(21, 0, 4, 23, 0, 13, 'wool_white');  // Full-length South Balcony
+    uFill(1, 0, 1, 3, 0, 4, 'wool_white');     // Outer North Balcony
+    uFill(1, 0, 10, 3, 0, 13, 'wool_white');   // Inner Utility Balcony
+    // Checkered Foyer (현관)
+    for (let fx = 10; fx <= 12; fx++) {
+      for (let fz = 12; fz <= 13; fz++) {
+        uSet(fx, 0, fz, (fx + fz) % 2 === 0 ? 'wool_white' : 'stone');
+      }
+    }
+
+    // Front Entry Door from 3F Hallway (uX=11 -> Z=44, uZ=14 -> X=61 or 55) + Unit Sign!
+    uDoor(11, 1, 14, 'door_iron_closed', 0);
+    sign(isEast ? 60 : 56, y0 + 2, 43, `🏠 ${unitLabel}`, isEast ? 3 : 1);
+
+    // Partition Walls & Doors (1:1 exact original rooms!)
+    uFill(3, 1, 1, 3, 4, 4, 'wool_white');
+    uFill(3, 2, 2, 3, 3, 3, 'glass');
+    uDoor(3, 1, 2, 'door_glass_closed', 1);
+
+    uFill(1, 1, 5, 9, 4, 5, 'wool_white');
+    uFill(9, 1, 1, 9, 4, 5, 'wool_white');
+    uDoor(8, 1, 5, 'door_closed', 2);
+
+    uFill(12, 1, 1, 12, 4, 5, 'wool_white');
+    uFill(10, 1, 5, 12, 4, 5, 'wool_white');
+    uDoor(10, 1, 5, 'door_closed', 2);
+
+    uFill(15, 1, 1, 15, 4, 5, 'wool_white');
+    uFill(13, 1, 3, 15, 4, 3, 'wool_white');
+    uFill(13, 1, 5, 15, 4, 5, 'wool_white');
+    uDoor(14, 1, 3, 'door_closed', 2);
+
+    uFill(15, 1, 6, 20, 4, 6, 'wool_white');
+    uDoor(15, 1, 5, 'door_closed', 3);
+
+    // Living Room <-> Balcony sliding glass wall
+    uFill(20, 1, 4, 20, 4, 13, 'wool_white');
+    uFill(20, 1, 7, 20, 3, 12, 'glass');
+    uDoor(20, 1, 9, 'door_glass_closed', 1);
+
+    // Bedroom 3 & Utility Balcony
+    uFill(1, 1, 9, 9, 4, 9, 'wool_white');
+    uFill(9, 1, 10, 9, 4, 13, 'wool_white');
+    uFill(3, 1, 10, 3, 4, 13, 'wool_white');
+    uDoor(9, 1, 11, 'door_closed', 1);
+    uDoor(3, 1, 11, 'door_glass_closed', 1);
+    uDoor(2, 1, 9, 'door_glass_closed', 0);
+
+    // Interior Furniture & Fixtures
+    uSet(1, 1, 6, 'wool_white');
+    uSet(2, 1, 6, 'furnace');
+    uSet(3, 1, 6, 'wool_white');
+    uSet(4, 1, 6, 'chest');
+    uSet(1, 1, 7, 'stone');
+    uSet(1, 1, 8, 'wool_white');
+    uSet(5, 1, 8, 'furn_cafe_table');
+
+    uSet(15, 1, 12, 'furn_sofa', 0);
+    uSet(16, 1, 12, 'furn_sofa', 0);
+    uSet(17, 1, 12, 'furn_sofa', 0);
+    uSet(16, 1, 10, 'furn_cafe_table');
+    uSet(16, 1, 7, 'furn_tv_screen', 2);
+    uSet(19, 1, 7, 'furn_potted_plant');
+
+    uSet(18, 1, 2, 'bed'); uSet(19, 1, 2, 'bed');
+    uSet(19, 1, 5, 'furn_cabinet');
+    uSet(10, 1, 1, 'water'); uSet(11, 1, 1, 'water');
+    uSet(11, 1, 3, 'furn_toilet_closed', 3);
+    uSet(11, 1, 2, 'stone');
+    uSet(13, 1, 1, 'furn_toilet_closed', 1);
+    uSet(13, 1, 2, 'stone');
+    uSet(5, 1, 2, 'bed');
+    uSet(6, 1, 4, 'furn_office_desk', 2);
+    uSet(5, 1, 12, 'bed');
+    uSet(7, 1, 12, 'furn_office_desk', 2);
+
+    // Ceiling Lamps
+    uSet(15, 4, 9, 'lamp');
+    uSet(6, 4, 7, 'lamp');
+    uSet(18, 4, 3, 'lamp');
+    uSet(6, 4, 2, 'lamp');
+    uSet(6, 4, 11, 'lamp');
+    uSet(11, 4, 3, 'lamp');
+    uSet(14, 4, 2, 'lamp');
+    uSet(22, 4, 10, 'lamp');
+  };
+
+  buildRotatedUnit(true,  '301호'); // Left (East) when facing South toward elevator!
+  buildRotatedUnit(false, '302호'); // Right (West) when facing South toward elevator!
+
+  // 5. Build New Real 1F <-> 3F Elevator Shaft at (58, 37, 48) (Interior X=57..59, Z=48..50, Doors at Z=47 facing North!)
+  // Enclosing shaft walls from 1F (Y=36) to 3F ceiling (Y=50)
+  fill(56, 36, 47, 60, 50, 51, 'stone');
+  fill(57, 36, 48, 59, 50, 50, null);      // Clear vertical travel shaft
+  fill(57, 35, 48, 59, 35, 50, 'stone');   // Solid pit floor below 1F
+  fill(57, 51, 48, 59, 51, 50, 'stone');   // Solid roof cap above 3F
+  set(58, 50, 49, 'lamp');                 // Shaft ceiling light
+  // 1F (Y=36) & 3F (Y=46) Elevator Doors (X=57..59, Z=47 facing North 0) + Call Buttons!
+  for (const [fy, isOpen, flLabel] of [[36, true, '1F'], [46, false, '3F']]) {
+    const dId = isOpen ? 'door_iron_open' : 'door_iron_closed';
+    for (const dx of [57, 58, 59]) {
+      door(dx, fy + 1, 47, dId, 0);
+    }
+    set(56, fy + 2, 46, 'btn_blue', 0);
+    sign(60, fy + 3, 46, `🛗 셀레스빌 엘리베이터 (${flLabel})\n1F ↔ 3F 전용\n버튼·문 우클릭 호출`, 0);
+  }
+
+  store.saveNow('world');
+  store.saveNow('facings');
+  store.saveNow('signs');
+  return placed;
+}

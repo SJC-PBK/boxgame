@@ -16,7 +16,7 @@ import { TrainManager, isRailBlock } from './trains.js';
 import { createJobVillageWorld } from './jobWorld.js';
 import { createCenterWorld } from './centerWorld.js';
 import {
-  stampCenterIntoSandbox, stampVillaIntoSandbox, propagateVillaFrom402, stampSampleTrainLoop, stampCelesvilleIntoSandbox, getSandboxCenterPylon,
+  stampCenterIntoSandbox, stampVillaIntoSandbox, propagateVillaFrom402, stampSampleTrainLoop, stampCelesvilleIntoSandbox, applyCelesvilleElevatorAnd3FUpdate, getSandboxCenterPylon,
   SANDBOX_CENTER_ORIGIN, SANDBOX_VILLA_ORIGIN, SANDBOX_VILLA_BOUNDS, SANDBOX_CELESVILLE_ORIGIN
 } from './sandboxBuilds.js';
 import {
@@ -128,7 +128,7 @@ const DEFAULT_WARP_BEACONS = [
   { x: 188, y: 39, z: 115, name: '🚒 행복소방서' }
 ];
 
-const SANDBOX_BUILD_VERSION = 'v11-fire-stairs-open';
+const SANDBOX_BUILD_VERSION = 'v12-celesville-elev-58-37-48';
 if (store.config.sandboxBuildVersion !== SANDBOX_BUILD_VERSION) {
   if (!store.config.sandboxBuildVersion) {
     const resC = stampCenterIntoSandbox(store, SANDBOX_CENTER_ORIGIN);
@@ -137,25 +137,21 @@ if (store.config.sandboxBuildVersion !== SANDBOX_BUILD_VERSION) {
     console.log(`[SandboxBuilds] Stamped 5F Semi-Basement Villa: ${resV.placed} blocks.`);
     stampSampleTrainLoop(store, trains);
   }
-  if (!['v6-celesville-mirror-elev', 'v7-seoul-subway-2stations', 'v8-police-fire-helipads', 'v9-subway-fix-warp-beacons', 'v10-emergency-stairs-jail'].includes(store.config.sandboxBuildVersion)) {
+  if (!['v6-celesville-mirror-elev', 'v7-seoul-subway-2stations', 'v8-police-fire-helipads', 'v9-subway-fix-warp-beacons', 'v10-emergency-stairs-jail', 'v11-fire-stairs-open'].includes(store.config.sandboxBuildVersion)) {
     const resApt = stampCelesvilleIntoSandbox(store, SANDBOX_CELESVILLE_ORIGIN);
     console.log(`[SandboxBuilds] Stamped 10F Woojin Celesville Apt at (${SANDBOX_CELESVILLE_ORIGIN.x}, ${SANDBOX_CELESVILLE_ORIGIN.y}, ${SANDBOX_CELESVILLE_ORIGIN.z}): ${resApt.placed} blocks.`);
   }
-  if (!['v9-subway-fix-warp-beacons', 'v10-emergency-stairs-jail'].includes(store.config.sandboxBuildVersion)) {
+  if (!['v9-subway-fix-warp-beacons', 'v10-emergency-stairs-jail', 'v11-fire-stairs-open'].includes(store.config.sandboxBuildVersion)) {
     const subCount = stampSubwaySystem(store);
     console.log(`[SubwaySystem] Re-stamped 2 underground Seoul Metro stations (entrance pit fixed): ${subCount} blocks.`);
   }
-  if (store.config.sandboxBuildVersion === 'v10-emergency-stairs-jail') {
-    // Preserve user's in-game Police Station edits; clear ONLY the blocking glass blocks at Fire Station 2F & 3F stair entrances!
-    for (const fy of [44, 49]) {
-      store.setBlock(196, fy, 100, null, 'EmergencySystem');
-      store.setBlock(197, fy, 100, null, 'EmergencySystem');
-    }
-    console.log('[EmergencyBuildings] Opened Fire Station 2F & 3F stair entrances (preserving Police Station edits).');
-  } else {
+  if (!['v10-emergency-stairs-jail', 'v11-fire-stairs-open'].includes(store.config.sandboxBuildVersion)) {
     const emgCount = stampEmergencyBuildings(store);
     console.log(`[EmergencyBuildings] Stamped Police & Fire Stations: ${emgCount} blocks.`);
   }
+  // Apply surgical Celesville update: move elevator to (58,37,48) + rotate 3F 90° (Left=301호, Right=302호) preserving user's 1F->3F stairs!
+  const celUpdated = applyCelesvilleElevatorAnd3FUpdate(store);
+  console.log(`[CelesvilleUpdate] Moved elevator to (58,37,48) & rotated 3F (Left=301호, Right=302호): ${celUpdated} blocks.`);
   // Ensure invisible admin-only Warp Beacons are present at all major landmarks!
   for (const wb of DEFAULT_WARP_BEACONS) {
     store.setBlock(wb.x, wb.y, wb.z, 'warp_beacon', 'System');
@@ -359,19 +355,21 @@ function callCenterElevator(targetFloor, callerNick, callerWs) {
   }, durationMs);
 }
 
-// Real-time moving elevator state machine for Sandbox Woojin Celesville (1F <-> 3F ONLY!)
+// Real-time moving elevator state machine for Sandbox Woojin Celesville (1F <-> 3F at 58,37,48!)
 const CELESVILLE_ELEV_CONFIG = {
-  minX: SANDBOX_CELESVILLE_ORIGIN.x + 16, // 64
-  maxX: SANDBOX_CELESVILLE_ORIGIN.x + 20, // 68
-  minZ: SANDBOX_CELESVILLE_ORIGIN.z + 15, // 43
-  maxZ: SANDBOX_CELESVILLE_ORIGIN.z + 19, // 47
-  doorX: SANDBOX_CELESVILLE_ORIGIN.x + 15, // 63
-  doorZs: [SANDBOX_CELESVILLE_ORIGIN.z + 16, SANDBOX_CELESVILLE_ORIGIN.z + 17], // 44, 45
-  buttonX: SANDBOX_CELESVILLE_ORIGIN.x + 14, // 62
-  buttonZ: SANDBOX_CELESVILLE_ORIGIN.z + 17, // 45
+  id: 'celesville',
+  minX: 57,
+  maxX: 60, // X = 57, 58, 59 (3 blocks wide!)
+  minZ: 48,
+  maxZ: 51, // Z = 48, 49, 50 (3 blocks deep!)
+  doorXs: [57, 58, 59],
+  doorZ: 47,
+  doorFacing: 0, // Opens North (-Z) toward entrance corridor & 3F hallway!
+  buttonX: 56,
+  buttonZ: 46,
   floors: [
-    { floor: 1, y: SANDBOX_CELESVILLE_ORIGIN.y },      // 1F: y = 36
-    { floor: 3, y: SANDBOX_CELESVILLE_ORIGIN.y + 10 }  // 3F: y = 46
+    { floor: 1, label: '1F 로비', y: SANDBOX_CELESVILLE_ORIGIN.y },      // 1F: y = 36
+    { floor: 3, label: '3F (301·302호)', y: SANDBOX_CELESVILLE_ORIGIN.y + 10 }  // 3F: y = 46
   ]
 };
 const celesvilleElevator = {
@@ -511,13 +509,13 @@ function setCelesvilleElevatorDoors(floorNum, open) {
   if (!fDef) return;
   const blockId = open ? 'door_iron_open' : 'door_iron_closed';
   const changes = [];
-  for (const dz of CELESVILLE_ELEV_CONFIG.doorZs) {
+  for (const dx of CELESVILLE_ELEV_CONFIG.doorXs) {
     for (const dy of [1, 2]) {
-      const x = CELESVILLE_ELEV_CONFIG.doorX;
       const y = fDef.y + dy;
-      store.setBlock(x, y, dz, blockId, 'Elevator');
-      store.setFacing(x, y, dz, 3);
-      changes.push({ x, y, z: dz, block: blockId, facing: 3 });
+      const z = CELESVILLE_ELEV_CONFIG.doorZ;
+      store.setBlock(dx, y, z, blockId, 'Elevator');
+      store.setFacing(dx, y, z, CELESVILLE_ELEV_CONFIG.doorFacing ?? 0);
+      changes.push({ x: dx, y, z, block: blockId, facing: CELESVILLE_ELEV_CONFIG.doorFacing ?? 0 });
     }
   }
   broadcast({ type: 'blocks_batch', changes, by: 'Elevator' }, null, 'sandbox');
@@ -2061,6 +2059,10 @@ wss.on('connection', (ws) => {
           }
         }
         if (player.world === 'sandbox') {
+          if (z === CELESVILLE_ELEV_CONFIG.doorZ && CELESVILLE_ELEV_CONFIG.doorXs.includes(x) && y >= 36 && y <= 50) {
+            callCelesvilleElevator(y < SANDBOX_CELESVILLE_ORIGIN.y + 6 ? 1 : 3, player.nickname, ws);
+            return;
+          }
           for (const el of subwayElevators.values()) {
             if (x === el.config.doorX && el.config.doorZs.includes(z)) {
               callSubwayElevator(el.id, getSubwayElevFloorByY(el, y), player.nickname, ws);
