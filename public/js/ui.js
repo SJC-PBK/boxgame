@@ -1195,6 +1195,11 @@ export class GameUI {
         'rail_signal', 'rail_gate_open', 'invisible_block',
         'train_engine', 'train_car'
       ],
+      지하철: [
+        'subway_gate_closed', 'psd_closed', 'escalator_up', 'escalator_down',
+        'sign_fixed', 'stairs_stone', 'lamp', 'glass',
+        'wool_yellow', 'wool_white', 'stone', 'cobble'
+      ],
       특수: [
         ...(this.isAdmin ? ['protect_beacon', 'stealth_beacon', 'npc_beacon', 'warp_beacon'] : []),
         'tnt', 'flatten_bomb', 'fill_bomb', 'water_bomb', 'fuse', 'detonator',
@@ -1205,15 +1210,16 @@ export class GameUI {
     const supplyAllow = showFull
       ? (this.supplyCat && this.supplyCat !== '전체' && supplyGroups[this.supplyCat]
           ? supplyGroups[this.supplyCat]
-          : [
+          : Array.from(new Set([
               ...(this.isAdmin ? ['protect_beacon', 'stealth_beacon', 'npc_beacon', 'warp_beacon'] : []),
               ...supplyGroups.건축,
               ...supplyGroups.문계단,
               ...supplyGroups.가구,
               ...supplyGroups.버튼,
               ...supplyGroups.기차,
+              ...supplyGroups.지하철,
               ...supplyGroups.특수.filter(id => id !== 'protect_beacon' && id !== 'stealth_beacon' && id !== 'npc_beacon')
-            ])
+            ])))
       : ['protect_beacon', 'stealth_beacon', 'npc_beacon'];
     for (const id of supplyAllow) {
       const def = this.catalog[id];
