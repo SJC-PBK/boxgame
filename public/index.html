@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Boxworld — 웹 3D 멀티플레이 블록 월드</title>
-  <link rel="stylesheet" href="./style.css?v=20261205n" />
+  <link rel="stylesheet" href="./style.css?v=20261226a" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -73,6 +73,7 @@
       </div>
       <div class="top-right-wrap">
         <div class="top-right-pinned">
+          <span id="hud-play-timer" class="info-pill play-timer-pill" title="40분 플레이 후 10분 쉬는 시간 안내 (클릭 시 상태 확인)">⏱️ 00:00 / 40:00</span>
           <button id="btn-mobile-menu" class="hud-btn mobile-menu-btn" title="메뉴 펼치기/접기">☰ 메뉴</button>
         </div>
         <div id="top-right-menu" class="top-right">
@@ -865,6 +866,30 @@
     </div>
   </div>
 
-  <script type="module" src="./js/main.js?v=20261205p"></script>
+  <!-- Break Time Guidance Modal (40m play -> 10m rest) -->
+  <div id="break-guide-modal" class="break-modal hidden" role="dialog" aria-modal="true" aria-labelledby="break-modal-title">
+    <div class="break-modal-card">
+      <div class="break-modal-icon">☕</div>
+      <h2 id="break-modal-title">잠깐 쉬었다가 와요!</h2>
+      <p class="break-modal-desc">
+        <strong>40분</strong> 동안 신나게 플레이했어요!<br />
+        눈과 몸을 위해 <strong>10분 동안 쉬고</strong> 다시 만나요.
+      </p>
+      <div class="break-countdown-wrap">
+        <div class="break-countdown-label">남은 쉬는 시간</div>
+        <div id="break-countdown-timer" class="break-countdown-timer">10:00</div>
+      </div>
+      <div class="break-tips">
+        <span>💧 물 한 잔 마시기</span>
+        <span>👀 먼 곳 바라보기</span>
+        <span>🙆 기지개 켜기</span>
+      </div>
+      <div class="break-modal-actions">
+        <button type="button" id="btn-break-skip-admin" class="btn-sm hidden">🛡️ 관리자 건너뛰기</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js?v=20261226a"></script>
 </body>
 </html>

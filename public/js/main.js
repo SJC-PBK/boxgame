@@ -182,6 +182,198 @@ const _loginSkyOrigin = new THREE.Vector3(0, 20, 0);
 const elHudCoords = document.getElementById('hud-coords');
 const elHudTargetBlock = document.getElementById('hud-target-block');
 const elHudTime = document.getElementById('hud-time');
+
+// Play Time (40m) -> Break Time (10m) Timer & Guidance
+const PLAY_LIMIT_SEC = 40 * 60;
+const PLAY_WARN_SEC = 35 * 60;
+const BREAK_DURATION_SEC = 10 * 60;
+const TIMER_STORAGE_KEY = 'boxworld_play_break_timer_v1';
+const elHudPlayTimer = document.getElementById('hud-play-timer');
+const elBreakModal = document.getElementById('break-guide-modal');
+const elBreakCountdown = document.getElementById('break-countdown-timer');
+const elBreakSkipBtn = document.getElementById('btn-break-skip-admin');
+
+let timerState = {
+  phase: 'play', // 'play' | 'break'
+  playElapsedSec: 0,
+  breakEndAt: 0,
+  warned35: false,
+  lastSavedAt: Date.now()
+};
+let playTimerInterval = null;
+let lastTimerTickMs = Date.now();
+
+function formatMinSec(totalSec) {
+  const s = Math.max(0, Math.floor(totalSec));
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+}
+
+function saveTimerState() {
+  timerState.lastSavedAt = Date.now();
+  try {
+    localStorage.setItem(TIMER_STORAGE_KEY, JSON.stringify(timerState));
+  } catch { /* ignore storage quota errors */ }
+}
+
+function loadTimerState() {
+  try {
+    const raw = localStorage.getItem(TIMER_STORAGE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return;
+    const now = Date.now();
+    const offlineSec = (now - (Number(parsed.lastSavedAt) || 0)) / 1000;
+    // If away for 10+ minutes, treat as having completed a rest
+    if (offlineSec >= BREAK_DURATION_SEC) {
+      timerState = { phase: 'play', playElapsedSec: 0, breakEndAt: 0, warned35: false, lastSavedAt: now };
+      return;
+    }
+    if (parsed.phase === 'break') {
+      const breakEndAt = Number(parsed.breakEndAt) || 0;
+      if (now < breakEndAt) {
+        timerState = { phase: 'break', playElapsedSec: PLAY_LIMIT_SEC, breakEndAt, warned35: true, lastSavedAt: now };
+      } else {
+        timerState = { phase: 'play', playElapsedSec: 0, breakEndAt: 0, warned35: false, lastSavedAt: now };
+      }
+      return;
+    }
+    timerState = {
+      phase: 'play',
+      playElapsedSec: Math.max(0, Math.min(PLAY_LIMIT_SEC, Number(parsed.playElapsedSec) || 0)),
+      breakEndAt: 0,
+      warned35: !!parsed.warned35,
+      lastSavedAt: now
+    };
+  } catch { /* ignore parse errors */ }
+}
+
+function isBreakActive() {
+  return joined && timerState.phase === 'break';
+}
+
+function renderPlayBreakUI() {
+  if (!elHudPlayTimer) return;
+  if (timerState.phase === 'break') {
+    const remSec = Math.max(0, Math.ceil((timerState.breakEndAt - Date.now()) / 1000));
+    const remText = formatMinSec(remSec);
+    elHudPlayTimer.textContent = `☕ 휴식 ${remText}`;
+    elHudPlayTimer.classList.remove('warn');
+    elHudPlayTimer.classList.add('resting');
+    if (elBreakCountdown) elBreakCountdown.textContent = remText;
+    if (elBreakModal) elBreakModal.classList.remove('hidden');
+    if (elBreakSkipBtn) elBreakSkipBtn.classList.toggle('hidden', !selfPlayer?.isAdmin);
+  } else {
+    const playText = formatMinSec(timerState.playElapsedSec);
+    elHudPlayTimer.textContent = `⏱️ ${playText} / 40:00`;
+    elHudPlayTimer.classList.remove('resting');
+    elHudPlayTimer.classList.toggle('warn', timerState.playElapsedSec >= PLAY_WARN_SEC);
+    if (elBreakModal) elBreakModal.classList.add('hidden');
+  }
+}
+
+function enterBreakPhase() {
+  timerState.phase = 'break';
+  timerState.playElapsedSec = PLAY_LIMIT_SEC;
+  timerState.breakEndAt = Date.now() + BREAK_DURATION_SEC * 1000;
+  timerState.warned35 = true;
+  if (document.pointerLockElement) document.exitPointerLock();
+  isLeftDown = false;
+  isRightDown = false;
+  saveTimerState();
+  renderPlayBreakUI();
+  ui.toast('☕ 40분 플레이 완료! 10분 쉬었다가 다시 만나요.', 'warn');
+}
+
+function finishBreakPhase(byAdmin = false) {
+  timerState = { phase: 'play', playElapsedSec: 0, breakEndAt: 0, warned35: false, lastSavedAt: Date.now() };
+  saveTimerState();
+  renderPlayBreakUI();
+  ui.toast(
+    byAdmin ? '🛡️ 관리자가 휴식 타이머를 초기화했습니다.' : '🎉 10분 휴식 완료! 다시 즐겁게 플레이해요!',
+    'info'
+  );
+}
+
+function tickPlayBreakTimer() {
+  if (!joined) return;
+  const now = Date.now();
+  const deltaSec = Math.max(0, (now - lastTimerTickMs) / 1000);
+  lastTimerTickMs = now;
+
+  if (timerState.phase === 'break') {
+    if (now >= timerState.breakEndAt) {
+      finishBreakPhase(false);
+    } else {
+      renderPlayBreakUI();
+    }
+    return;
+  }
+
+  // If tab was hidden for 10+ minutes, reset play timer as rested; otherwise ignore hidden time
+  if (document.hidden) return;
+  if (deltaSec >= BREAK_DURATION_SEC) {
+    timerState = { phase: 'play', playElapsedSec: 0, breakEndAt: 0, warned35: false, lastSavedAt: now };
+    saveTimerState();
+    renderPlayBreakUI();
+    return;
+  }
+
+  timerState.playElapsedSec += Math.min(2, deltaSec);
+  if (timerState.playElapsedSec >= PLAY_WARN_SEC && !timerState.warned35) {
+    timerState.warned35 = true;
+    ui.toast('⏰ 5분 뒤에는 10분 쉬는 시간이에요!', 'warn');
+  }
+  if (timerState.playElapsedSec >= PLAY_LIMIT_SEC) {
+    enterBreakPhase();
+    return;
+  }
+  if (Math.floor(timerState.playElapsedSec) % 10 === 0) saveTimerState();
+  renderPlayBreakUI();
+}
+
+function startPlayBreakTimer() {
+  loadTimerState();
+  lastTimerTickMs = Date.now();
+  if (timerState.phase === 'break' && document.pointerLockElement) {
+    document.exitPointerLock();
+  }
+  renderPlayBreakUI();
+  if (playTimerInterval) clearInterval(playTimerInterval);
+  playTimerInterval = setInterval(tickPlayBreakTimer, 1000);
+}
+
+function stopPlayBreakTimer() {
+  if (playTimerInterval) {
+    clearInterval(playTimerInterval);
+    playTimerInterval = null;
+  }
+  if (joined) saveTimerState();
+  if (elBreakModal) elBreakModal.classList.add('hidden');
+}
+
+elHudPlayTimer?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (!joined) return;
+  if (timerState.phase === 'break') {
+    const remSec = Math.max(0, Math.ceil((timerState.breakEndAt - Date.now()) / 1000));
+    elBreakModal?.classList.remove('hidden');
+    ui.toast(`☕ 쉬는 시간 ${formatMinSec(remSec)} 남았어요.`, 'info');
+  } else {
+    const leftSec = Math.max(0, Math.ceil(PLAY_LIMIT_SEC - timerState.playElapsedSec));
+    ui.toast(`⏱️ 휴식 안내까지 ${formatMinSec(leftSec)} 남았습니다.`, 'info');
+  }
+});
+
+elBreakSkipBtn?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (selfPlayer?.isAdmin) finishBreakPhase(true);
+});
+
+window.addEventListener('beforeunload', () => {
+  if (joined) saveTimerState();
+});
 let lastCoordsStr = '';
 let lastTargetBlockStr = '';
 let lastTimeStr = '';
@@ -706,6 +898,7 @@ function resetToLogin() {
   ui.closeChat();
   sound.stopFireDrillAudio();
   worldExtras.stopFireDrill();
+  stopPlayBreakTimer();
   document.getElementById('fire-drill-banner')?.classList.add('hidden');
   remotePlayers.clear();
   animalRenderer.clear();
@@ -1012,6 +1205,7 @@ function handleServerMessage(msg) {
       document.getElementById('login-overlay').classList.add('hidden');
       document.getElementById('hud').classList.remove('hidden');
       sound.startBgm();
+      startPlayBreakTimer();
       document.getElementById('chat-messages').innerHTML = '';
       ui.addChatMessage({
         system: true,
@@ -1741,7 +1935,7 @@ function handleRightClickOrInteract(interactOnly = false) {
 }
 
 canvas.addEventListener('click', () => {
-  if (!joined || ui.openModalId || ui.chatOpen || touchControls.enabled || remoteLook) return;
+  if (!joined || ui.openModalId || ui.chatOpen || isBreakActive() || touchControls.enabled || remoteLook) return;
   if (!pointerLocked) canvas.requestPointerLock?.();
 });
 
@@ -1773,7 +1967,7 @@ document.addEventListener('mousemove', (e) => {
 });
 
 canvas.addEventListener('mousedown', (e) => {
-  if (!joined || ui.openModalId || ui.chatOpen) return;
+  if (!joined || ui.openModalId || ui.chatOpen || isBreakActive()) return;
   if (!pointerLocked && !remoteLook) return;
   if (e.button === 0) {
     if (rotateMode && currentHit) {
@@ -1885,7 +2079,7 @@ window.addEventListener('blur', () => {
 });
 
 window.addEventListener('keydown', (e) => {
-  if (!joined) return;
+  if (!joined || isBreakActive()) return;
   if (e.key === 'Escape') {
     if (ui.chatOpen) { ui.closeChat(); return; }
     if (ui.openModalId) { ui.closeModal(); return; }
@@ -2173,7 +2367,7 @@ function collides(x, y, z) {
 }
 
 function updatePhysics(dt) {
-  if (!joined || ui.openModalId || ui.chatOpen) return false;
+  if (!joined || ui.openModalId || ui.chatOpen || isBreakActive()) return false;
   if (ridingTrain) {
     if (currentWorldMode !== 'sandbox') {
       ridingTrain = null;
