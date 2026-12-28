@@ -132,7 +132,7 @@ html, body {
 .hud-btn.danger { border-color: rgba(239, 68, 68, 0.55); color: #fecaca; }
 
 .player-list {
-  position: fixed; top: 56px; right: 14px; display: flex; flex-direction: column; gap: 5px; min-width: 140px;
+  position: fixed; top: 68px; right: 14px; display: flex; flex-direction: column; gap: 5px; min-width: 140px;
 }
 .player-chip {
   padding: 5px 10px; border-radius: 8px; background: rgba(15, 23, 42, 0.72);
@@ -550,7 +550,7 @@ input[type="text"], input[type="password"] {
   .hotbar { gap: 3px; padding: 4px; max-width: 96vw; }
   .hotbar .slot { width: clamp(32px, 9.4vw, 44px); height: clamp(32px, 9.4vw, 44px); }
   .hotbar .slot img { width: 70%; height: 70%; }
-  .player-list { top: 48px; right: 10px; min-width: 100px; }
+  .player-list { top: 62px; right: 10px; min-width: 100px; }
   .chat-panel {
     top: 84px; left: 10px; right: auto; bottom: auto;
     width: min(220px, 52vw);
@@ -888,27 +888,166 @@ input[type="text"], input[type="password"] {
   cursor: grabbing;
 }
 
-/* Play & Break Timer Pill (Top-Right) */
-.play-timer-pill {
+/* Play & Break LED Digital Timer Card (Top-Right) */
+.play-timer-card {
   cursor: pointer;
-  font-weight: 700;
-  color: #bae6fd;
-  border-color: rgba(56, 189, 248, 0.45);
-  background: rgba(15, 23, 42, 0.85);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 162px;
+  padding: 7px 12px 6px;
+  border-radius: 12px;
+  background: #0a0e17;
+  border: 1px solid rgba(148, 163, 184, 0.34);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  transition: border-color 0.25s, box-shadow 0.25s, background 0.25s;
+  user-select: none;
+}
+.play-timer-card:hover {
+  border-color: rgba(110, 231, 183, 0.65);
+}
+.pt-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.pt-label {
+  font-size: 13px;
+  font-weight: 800;
+  color: #facc15;
+  letter-spacing: -0.2px;
   white-space: nowrap;
-  transition: background 0.2s, border-color 0.2s, color 0.2s;
+  text-shadow: 0 0 8px rgba(250, 204, 21, 0.35);
 }
-.play-timer-pill.warn {
-  color: #fde68a;
-  border-color: rgba(245, 158, 11, 0.7);
-  background: rgba(120, 53, 15, 0.55);
+.pt-led-wrap {
+  position: relative;
+  display: inline-block;
+  font-family: 'Consolas', 'Courier New', 'SFMono-Regular', monospace;
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: 1.5px;
+  font-variant-numeric: tabular-nums;
+  font-style: italic;
 }
-.play-timer-pill.resting {
-  color: #fecaca;
-  border-color: rgba(248, 113, 113, 0.8);
-  background: rgba(127, 29, 29, 0.7);
+.pt-led-ghost {
+  color: rgba(110, 231, 183, 0.12);
+  pointer-events: none;
+}
+.pt-led-digits {
+  position: absolute;
+  inset: 0;
+  color: #6ee7b7;
+  text-shadow: 0 0 10px rgba(110, 231, 183, 0.65), 0 0 2px rgba(167, 243, 208, 0.9);
+}
+.pt-gauge-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(30, 41, 59, 0.95);
+  overflow: hidden;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+}
+.pt-gauge-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #10b981, #34d399, #6ee7b7);
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.6);
+  transition: width 0.6s linear, background 0.3s;
+}
+.play-timer-card.warn {
+  border-color: rgba(250, 204, 21, 0.72);
+  box-shadow: 0 6px 18px rgba(120, 53, 15, 0.45);
+}
+.play-timer-card.warn .pt-led-digits {
+  color: #fde047;
+  text-shadow: 0 0 10px rgba(250, 204, 21, 0.7);
+}
+.play-timer-card.warn .pt-gauge-fill {
+  background: linear-gradient(90deg, #f59e0b, #fbbf24, #fde047);
+  box-shadow: 0 0 8px rgba(251, 191, 36, 0.65);
+}
+.play-timer-card.resting {
+  border-color: rgba(248, 113, 113, 0.85);
   animation: breakPulse 1.6s ease-in-out infinite;
 }
+.play-timer-card.resting .pt-label {
+  color: #fca5a5;
+}
+.play-timer-card.resting .pt-led-digits {
+  color: #fda4af;
+  text-shadow: 0 0 10px rgba(248, 113, 113, 0.75);
+}
+.play-timer-card.resting .pt-gauge-fill {
+  background: linear-gradient(90deg, #ef4444, #fb7185, #fda4af);
+  box-shadow: 0 0 8px rgba(248, 113, 113, 0.65);
+}
+@media (max-width: 920px) {
+  .play-timer-card {
+    min-width: 132px;
+    padding: 5px 9px 5px;
+    gap: 4px;
+  }
+  .pt-label { font-size: 11.5px; }
+  .pt-led-wrap { font-size: 17px; letter-spacing: 1px; }
+  .pt-gauge-track { height: 5px; }
+}
+
+/* Admin Update Timeline */
+.timeline-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 56vh;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.timeline-item {
+  position: relative;
+  padding: 10px 12px 10px 16px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid var(--border);
+  border-left: 3px solid #38bdf8;
+}
+.timeline-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+  flex-wrap: wrap;
+}
+.timeline-date {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #7dd3fc;
+  font-variant-numeric: tabular-nums;
+}
+.timeline-tag {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.18);
+  color: #bae6fd;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+}
+.timeline-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #f8fafc;
+  margin-bottom: 6px;
+}
+.timeline-bullets {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #cbd5e1;
+}
+.timeline-bullets li { margin-bottom: 2px; }
 @keyframes breakPulse {
   0%, 100% { box-shadow: 0 0 0 0 rgba(248, 113, 113, 0.35); }
   50% { box-shadow: 0 0 0 6px rgba(248, 113, 113, 0); }

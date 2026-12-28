@@ -1,5 +1,6 @@
 import { PixelSkinEditor } from './skinEditor.js';
 import { ImageAutoBuilder } from './imageBuilder.js';
+import { UPDATE_TIMELINE } from './updateTimeline.js?v=20261228a';
 import { getSurfaceHeight, getBiomeAt, SEA_LEVEL } from '../shared/terrainGen.js';
 
 const SMELT_INPUTS = new Set(['raw_iron', 'raw_gold', 'sand', 'cobble', 'raw_meat']);
@@ -273,6 +274,7 @@ export class GameUI {
 
     // Game Settings modal (persisted in localStorage)
     const defaultTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+    const isLikelyLowSpec = defaultTouch || ((navigator.hardwareConcurrency || 8) <= 4) || ((navigator.deviceMemory || 8) <= 4);
     document.getElementById('set-touch-ui').checked = defaultTouch;
     const bindSetting = () => {
       const s = {
@@ -282,6 +284,7 @@ export class GameUI {
         volume: Number(document.getElementById('set-vol').value) / 100,
         quality: Number(document.getElementById('set-quality').value),
         theme: document.getElementById('set-theme')?.value || 'default',
+        lowSpec: document.getElementById('set-low-spec')?.checked || false,
         invertY: document.getElementById('set-invert-y').checked,
         particles: document.getElementById('set-particles').checked,
         showCoords: document.getElementById('set-show-coords').checked,
@@ -295,23 +298,50 @@ export class GameUI {
       try { localStorage.setItem('boxworld_settings', JSON.stringify(s)); } catch {}
       this.cb.onApplySettings?.(s);
     };
+    document.getElementById('set-low-spec')?.addEventListener('change', (e) => {
+      if (e.target.checked) {
+        document.getElementById('set-quality').value = 1;
+        document.getElementById('set-dist').value = Math.min(Number(document.getElementById('set-dist').value) || 80, 80);
+        document.getElementById('set-particles').checked = false;
+      }
+      bindSetting();
+    });
     for (const id of ['set-fov', 'set-dist', 'set-sens', 'set-vol', 'set-quality', 'set-theme', 'set-invert-y', 'set-particles', 'set-show-coords', 'set-touch-ui', 'set-remote-look']) {
       document.getElementById(id)?.addEventListener('input', bindSetting);
       document.getElementById(id)?.addEventListener('change', bindSetting);
     }
     document.getElementById('btn-set-reset').addEventListener('click', () => {
       document.getElementById('set-fov').value = 75;
-      document.getElementById('set-dist').value = 125;
+      document.getElementById('set-dist').value = isLikelyLowSpec ? 80 : 115;
       document.getElementById('set-sens').value = 1.0;
       document.getElementById('set-vol').value = 100;
-      document.getElementById('set-quality').value = 2;
+      document.getElementById('set-quality').value = isLikelyLowSpec ? 1 : 1.5;
       if (document.getElementById('set-theme')) document.getElementById('set-theme').value = 'default';
+      if (document.getElementById('set-low-spec')) document.getElementById('set-low-spec').checked = isLikelyLowSpec;
       document.getElementById('set-invert-y').checked = false;
-      document.getElementById('set-particles').checked = true;
+      document.getElementById('set-particles').checked = !isLikelyLowSpec;
       document.getElementById('set-show-coords').checked = true;
       document.getElementById('set-touch-ui').checked = defaultTouch;
       if (document.getElementById('set-remote-look')) document.getElementById('set-remote-look').checked = false;
       bindSetting();
+    });
+
+    // Admin panel tabs (Control vs Update Timeline) + Top-Right Admin Timeline Shortcut
+    const switchAdminTab = (tab) => {
+      document.querySelectorAll('#admin-tabs .tab-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.atab === tab);
+      });
+      document.getElementById('admin-tab-control')?.classList.toggle('hidden', tab !== 'control');
+      document.getElementById('admin-tab-timeline')?.classList.toggle('hidden', tab !== 'timeline');
+      if (tab === 'timeline') this.renderUpdateTimeline();
+    };
+    document.querySelectorAll('#admin-tabs .tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => switchAdminTab(btn.dataset.atab || 'control'));
+    });
+    document.getElementById('btn-timeline')?.addEventListener('click', () => {
+      if (!this.isAdmin) return;
+      this.openModal('modal-admin');
+      switchAdminTab('timeline');
     });
 
     // Load saved settings immediately on boot
@@ -324,11 +354,17 @@ export class GameUI {
         if (typeof saved.volume === 'number') document.getElementById('set-vol').value = Math.round(saved.volume * 100);
         if (saved.quality) document.getElementById('set-quality').value = saved.quality;
         if (saved.theme && document.getElementById('set-theme')) document.getElementById('set-theme').value = saved.theme;
+        if (document.getElementById('set-low-spec')) document.getElementById('set-low-spec').checked = !!saved.lowSpec;
         document.getElementById('set-invert-y').checked = !!saved.invertY;
         document.getElementById('set-particles').checked = saved.particles !== false;
         document.getElementById('set-show-coords').checked = saved.showCoords !== false;
         document.getElementById('set-touch-ui').checked = typeof saved.touchUI === 'boolean' ? saved.touchUI : defaultTouch;
         if (document.getElementById('set-remote-look')) document.getElementById('set-remote-look').checked = !!saved.remoteLook;
+      } else {
+        document.getElementById('set-dist').value = isLikelyLowSpec ? 80 : 115;
+        document.getElementById('set-quality').value = isLikelyLowSpec ? 1 : 1.5;
+        if (document.getElementById('set-low-spec')) document.getElementById('set-low-spec').checked = isLikelyLowSpec;
+        document.getElementById('set-particles').checked = !isLikelyLowSpec;
       }
       bindSetting();
     } catch {}
@@ -1550,9 +1586,44 @@ export class GameUI {
 
   _updateAdminUI() {
     document.getElementById('hud-admin-badge').classList.toggle('hidden', !this.isAdmin);
+    document.getElementById('btn-timeline')?.classList.toggle('hidden', !this.isAdmin);
     document.getElementById('admin-auth-box').classList.toggle('hidden', this.isAdmin);
     document.getElementById('admin-panel-box').classList.toggle('hidden', !this.isAdmin);
+    if (this.isAdmin) this.renderUpdateTimeline();
     if (this.textures) this._renderSupplyCatalog();
+  }
+
+  renderUpdateTimeline() {
+    const list = document.getElementById('admin-timeline-list');
+    if (!list) return;
+    list.innerHTML = '';
+    for (const entry of UPDATE_TIMELINE) {
+      const card = document.createElement('div');
+      card.className = 'timeline-item';
+      const head = document.createElement('div');
+      head.className = 'timeline-head';
+      const dateEl = document.createElement('span');
+      dateEl.className = 'timeline-date';
+      dateEl.textContent = `📅 ${entry.date}`;
+      const tagEl = document.createElement('span');
+      tagEl.className = 'timeline-tag';
+      tagEl.textContent = entry.tag;
+      head.append(dateEl, tagEl);
+
+      const titleEl = document.createElement('div');
+      titleEl.className = 'timeline-title';
+      titleEl.textContent = entry.title;
+
+      const ul = document.createElement('ul');
+      ul.className = 'timeline-bullets';
+      for (const text of entry.items) {
+        const li = document.createElement('li');
+        li.textContent = text;
+        ul.appendChild(li);
+      }
+      card.append(head, titleEl, ul);
+      list.appendChild(card);
+    }
   }
 
   setRegions(list) {

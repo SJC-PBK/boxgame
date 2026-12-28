@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Boxworld — 웹 3D 멀티플레이 블록 월드</title>
-  <link rel="stylesheet" href="./style.css?v=20261226a" />
+  <link rel="stylesheet" href="./style.css?v=20261228a" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -73,7 +73,18 @@
       </div>
       <div class="top-right-wrap">
         <div class="top-right-pinned">
-          <span id="hud-play-timer" class="info-pill play-timer-pill" title="40분 플레이 후 10분 쉬는 시간 안내 (클릭 시 상태 확인)">⏱️ 00:00 / 40:00</span>
+          <div id="hud-play-timer" class="play-timer-card" title="40분 플레이 후 10분 쉬는 시간 안내 (클릭 시 상태 확인)">
+            <div class="pt-row">
+              <span id="pt-label" class="pt-label">플레이</span>
+              <span class="pt-led-wrap">
+                <span class="pt-led-ghost" aria-hidden="true">88:88</span>
+                <span id="pt-digits" class="pt-led-digits">00:00</span>
+              </span>
+            </div>
+            <div class="pt-gauge-track">
+              <div id="pt-gauge-fill" class="pt-gauge-fill" style="width:0%"></div>
+            </div>
+          </div>
           <button id="btn-mobile-menu" class="hud-btn mobile-menu-btn" title="메뉴 펼치기/접기">☰ 메뉴</button>
         </div>
         <div id="top-right-menu" class="top-right">
@@ -93,6 +104,7 @@
           <button id="btn-blueprint" class="hud-btn" title="설계도 투영 (B)">📐 설계도 [B]</button>
           <button id="btn-settings" class="hud-btn" title="시야·감도·화질 설정 (O)">⚙️ 설정 [O]</button>
           <button id="btn-admin" class="hud-btn" title="관리자 패널 (P)">🛡️ 관리 [P]</button>
+          <button id="btn-timeline" class="hud-btn hidden" title="관리자 전용 업데이트 타임라인">📜 타임라인</button>
           <button id="btn-logout" class="hud-btn danger" title="로그아웃 (가방 자동 삭제)">🚪 로그아웃</button>
         </div>
       </div>
@@ -528,6 +540,15 @@
         </div>
 
         <div id="admin-panel-box" class="hidden">
+          <div class="craft-tabs" id="admin-tabs" style="margin-bottom:12px;gap:6px;">
+            <button type="button" class="tab-btn active" data-atab="control">⚙️ 관리자 제어</button>
+            <button type="button" class="tab-btn" data-atab="timeline">📜 업데이트 타임라인</button>
+          </div>
+          <div id="admin-tab-timeline" class="hidden">
+            <div class="section-title">📜 Boxworld 업데이트 타임라인</div>
+            <div id="admin-timeline-list" class="timeline-list"></div>
+          </div>
+          <div id="admin-tab-control">
           <div class="section-title">⚙️ 서버 기능 토글 (즉시 반영)</div>
           <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;padding:10px 12px;border-radius:10px;background:rgba(15,23,42,0.55);border:1px solid var(--border);">
             <label class="toggle-label"><input id="adm-toggle-supply" type="checkbox" /> 🎁 모든 아이템 보급함 사용 (채팅 <code>/item</code>)</label>
@@ -597,6 +618,7 @@
                 </div>
               </div>
             </div>
+          </div>
           </div>
         </div>
 
@@ -747,9 +769,10 @@
         <label class="range-row">
           <span>🖥️ 그래픽 화질 (픽셀 배율)</span>
           <select id="set-quality" class="select-sm">
+            <option value="0.75">초저화질 (0.75× · 저사양 추천)</option>
             <option value="1">저화질 (1.0× · 부드러움)</option>
-            <option value="1.5">중화질 (1.5× · 균형)</option>
-            <option value="2" selected>고화질 (2.0× · 선명함)</option>
+            <option value="1.5" selected>중화질 (1.5× · 균형)</option>
+            <option value="2">고화질 (2.0× · 선명함)</option>
           </select>
         </label>
         <label class="range-row">
@@ -762,6 +785,7 @@
           </select>
         </label>
         <div class="btn-row" style="gap:14px;">
+          <label class="toggle-label"><input id="set-low-spec" type="checkbox" /> ⚡ 저사양 최적화 모드</label>
           <label class="toggle-label"><input id="set-invert-y" type="checkbox" /> 마우스 Y축 반전</label>
           <label class="toggle-label"><input id="set-particles" type="checkbox" checked /> 3D 파괴 파편 표시</label>
           <label class="toggle-label"><input id="set-show-coords" type="checkbox" checked /> 좌표 HUD 표시</label>
@@ -891,6 +915,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/main.js?v=20261226b"></script>
+  <script type="module" src="./js/main.js?v=20261228a"></script>
 </body>
 </html>

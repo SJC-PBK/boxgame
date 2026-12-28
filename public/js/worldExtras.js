@@ -526,8 +526,9 @@ export class WorldExtras {
 
   update(dt, playerPos = null, worldRenderer = null) {
     const now = performance.now();
-    // Distance + chunk-loaded culling for signs, portals, NPCs & pylon so unloaded building interiors never float in the sky!
-    if (playerPos) {
+    // Distance + chunk-loaded culling for signs, portals, NPCs, pylon & trains (throttled to 4Hz for low-spec CPU savings!)
+    if (playerPos && (now - (this._lastCullAt || 0) >= 250)) {
+      this._lastCullAt = now;
       const streaming = !!(worldRenderer && worldRenderer.streaming);
       const chunks = streaming ? worldRenderer.chunkGroups : null;
       const isChunkLoaded = (x, z) => !streaming || chunks.has(`${Math.floor(x / 16)},${Math.floor(z / 16)}`);
@@ -554,9 +555,25 @@ export class WorldExtras {
         this._pylonGroup.visible = isChunkLoaded(this._pylonGroup.position.x, this._pylonGroup.position.z);
       }
       if (this._npcRigs) {
+        const NPC_MAX_DIST_SQ = 58 * 58;
         for (let i = 0; i < this._npcRigs.length; i++) {
           const g = this._npcRigs[i].group;
-          g.visible = isChunkLoaded(g.position.x, g.position.z);
+          const dx = g.position.x - playerPos.x;
+          const dz = g.position.z - playerPos.z;
+          g.visible = (dx * dx + dz * dz) <= NPC_MAX_DIST_SQ && isChunkLoaded(g.position.x, g.position.z);
+        }
+      }
+      if (this._trainMeshes && this._trainMeshes.size > 0) {
+        const TRAIN_MAX_DIST_SQ = 115 * 115;
+        for (const rec of this._trainMeshes.values()) {
+          const head = rec.unitMeshes[0];
+          if (!head) continue;
+          const dx = head.position.x - playerPos.x;
+          const dz = head.position.z - playerPos.z;
+          const vis = (dx * dx + dz * dz) <= TRAIN_MAX_DIST_SQ;
+          for (let i = 0; i < rec.unitMeshes.length; i++) {
+            rec.unitMeshes[i].visible = vis;
+          }
         }
       }
     }
@@ -714,11 +731,11 @@ export class WorldExtras {
     const primaryCol = isFire ? 0xdc2626 : 0x1d4ed8;
     const accentCol  = isFire ? 0xfacc15 : 0xf8fafc;
 
-    const bodyMat   = new THREE.MeshStandardMaterial({ color: primaryCol, metalness: 0.35, roughness: 0.35 });
-    const accentMat = new THREE.MeshStandardMaterial({ color: accentCol, metalness: 0.25, roughness: 0.4 });
-    const darkMat   = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.35 });
-    const glassMat  = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.48, roughness: 0.1 });
-    const floorMat  = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.4, roughness: 0.5 });
+    const bodyMat   = new THREE.MeshLambertMaterial({ color: primaryCol });
+    const accentMat = new THREE.MeshLambertMaterial({ color: accentCol });
+    const darkMat   = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+    const glassMat  = new THREE.MeshLambertMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.48 });
+    const floorMat  = new THREE.MeshLambertMaterial({ color: 0x475569 });
 
     // Landing skids (sit flush at local y=1.02 so players step straight onto cabin floor y=1.0!)
     for (const sx of [-1.45, 1.45]) {
@@ -1129,8 +1146,8 @@ export class WorldExtras {
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 4;
 
-    const navyMat = new THREE.MeshStandardMaterial({ color: 0x1b2a4a, roughness: 0.45, metalness: 0.25 });
-    const faceMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.35, metalness: 0.1 });
+    const navyMat = new THREE.MeshLambertMaterial({ color: 0x1b2a4a });
+    const faceMat = new THREE.MeshLambertMaterial({ map: tex });
 
     // BoxGeometry material order: +X, -X, +Y, -Y, +Z, -Z
     // Front face faces -X (toward entering player & street), back face faces +X
@@ -1143,7 +1160,7 @@ export class WorldExtras {
     // Sleek concrete base plinth
     const basePlinth = new THREE.Mesh(
       new THREE.BoxGeometry(0.62, 0.22, 1.58),
-      new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 })
+      new THREE.MeshLambertMaterial({ color: 0x475569 })
     );
     basePlinth.position.set(0, 0.11, 0);
 

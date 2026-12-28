@@ -5,12 +5,12 @@ import { RemotePlayers, createAvatarRig, applySkinToRig, setRigHeldItem } from '
 import { FirstPersonHand } from './heldItem.js?v=20261205h';
 import { BlueprintProjector } from './blueprint.js';
 import { RegionVisualizer } from './regions.js';
-import { SkySystem } from './sky.js';
+import { SkySystem } from './sky.js?v=20261228a';
 import { SoundEngine } from './sound.js?v=20261205a';
 import { AnimalRenderer } from './animals.js';
-import { WorldExtras } from './worldExtras.js?v=20261205l';
+import { WorldExtras } from './worldExtras.js?v=20261228a';
 import { TouchControls } from './touchControls.js?v=20261128b';
-import { GameUI } from './ui.js?v=20261205n';
+import { GameUI } from './ui.js?v=20261228a';
 import { getBiomeAt, getBiomeLabel } from '../shared/terrainGen.js';
 
 // Global contextmenu suppression (fixes right-click browser menu when opening chests/furnaces!)
@@ -19,10 +19,17 @@ window.addEventListener('contextmenu', (e) => {
   if (tag !== 'INPUT' && tag !== 'TEXTAREA') e.preventDefault();
 });
 
-// Three.js scene setup
+// Three.js scene setup (auto-disable MSAA on low-spec/touch devices for smoother FPS!)
 const canvas = document.getElementById('game-canvas');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+const _isLikelyLowSpec = (('ontouchstart' in window) || (navigator.maxTouchPoints > 0)) ||
+  ((navigator.hardwareConcurrency || 8) <= 4) ||
+  ((navigator.deviceMemory || 8) <= 4);
+const renderer = new THREE.WebGLRenderer({
+  canvas,
+  antialias: !_isLikelyLowSpec,
+  powerPreference: _isLikelyLowSpec ? 'default' : 'high-performance'
+});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, _isLikelyLowSpec ? 1 : 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight);
 
 const scene = new THREE.Scene();
@@ -189,6 +196,9 @@ const PLAY_WARN_SEC = 35 * 60;
 const BREAK_DURATION_SEC = 10 * 60;
 const TIMER_STORAGE_KEY = 'boxworld_play_break_timer_v1';
 const elHudPlayTimer = document.getElementById('hud-play-timer');
+const elPtLabel = document.getElementById('pt-label');
+const elPtDigits = document.getElementById('pt-digits');
+const elPtGaugeFill = document.getElementById('pt-gauge-fill');
 const elBreakModal = document.getElementById('break-guide-modal');
 const elBreakCountdown = document.getElementById('break-countdown-timer');
 const elBreakSkipBtn = document.getElementById('btn-break-skip-admin');
@@ -258,7 +268,10 @@ function renderPlayBreakUI() {
   if (timerState.phase === 'break') {
     const remSec = Math.max(0, Math.ceil((timerState.breakEndAt - Date.now()) / 1000));
     const remText = formatMinSec(remSec);
-    elHudPlayTimer.textContent = `☕ 휴식 ${remText}`;
+    const pct = Math.max(0, Math.min(100, (remSec / BREAK_DURATION_SEC) * 100));
+    if (elPtLabel) elPtLabel.textContent = '쉬는시간';
+    if (elPtDigits) elPtDigits.textContent = remText;
+    if (elPtGaugeFill) elPtGaugeFill.style.width = `${pct.toFixed(1)}%`;
     elHudPlayTimer.classList.remove('warn');
     elHudPlayTimer.classList.add('resting');
     if (elBreakCountdown) elBreakCountdown.textContent = remText;
@@ -266,7 +279,10 @@ function renderPlayBreakUI() {
     if (elBreakSkipBtn) elBreakSkipBtn.classList.toggle('hidden', !selfPlayer?.isAdmin);
   } else {
     const playText = formatMinSec(timerState.playElapsedSec);
-    elHudPlayTimer.textContent = `⏱️ ${playText} / 40:00`;
+    const pct = Math.max(0, Math.min(100, (timerState.playElapsedSec / PLAY_LIMIT_SEC) * 100));
+    if (elPtLabel) elPtLabel.textContent = '플레이';
+    if (elPtDigits) elPtDigits.textContent = playText;
+    if (elPtGaugeFill) elPtGaugeFill.style.width = `${pct.toFixed(1)}%`;
     elHudPlayTimer.classList.remove('resting');
     elHudPlayTimer.classList.toggle('warn', timerState.playElapsedSec >= PLAY_WARN_SEC);
     if (elBreakModal) elBreakModal.classList.add('hidden');
@@ -762,15 +778,19 @@ document.getElementById('btn-cut-move')?.addEventListener('click', () => {
 });
 
 function applyGameSettings(s) {
+  const lowSpec = !!s.lowSpec;
+  const effDist = lowSpec ? Math.min(s.viewDist || 80, 80) : (s.viewDist || 115);
   baseFov = s.fov || 75;
   camera.fov = baseFov;
-  camera.far = Math.max(120, (s.viewDist || 125) + 65);
+  camera.far = Math.max(100, effDist + 55);
   camera.updateProjectionMatrix();
-  scene.fog.near = Math.max(18, (s.viewDist || 125) * 0.38);
-  scene.fog.far = s.viewDist || 125;
+  scene.fog.near = Math.max(16, effDist * 0.36);
+  scene.fog.far = effDist;
   mouseSensitivity = s.sensitivity || 1.0;
   invertY = !!s.invertY;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, s.quality || 2));
+  const maxDpr = lowSpec ? Math.min(s.quality || 1, 1) : (s.quality || 1.5);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, maxDpr));
+  sky.setLowSpec(lowSpec);
   const themeFilters = {
     default: 'none',
     pastel: 'saturate(0.82) brightness(1.08) contrast(0.94)',
@@ -780,8 +800,8 @@ function applyGameSettings(s) {
   canvas.style.filter = themeFilters[s.theme] || 'none';
   sound.setVolume(typeof s.volume === 'number' ? s.volume : 1.0);
   if (worldRenderer) {
-    worldRenderer.particlesEnabled = s.particles !== false;
-    worldRenderer.setViewDistance(s.viewDist || 125);
+    worldRenderer.particlesEnabled = !lowSpec && s.particles !== false;
+    worldRenderer.setViewDistance(effDist);
   }
   elHudCoords.classList.toggle('hidden', s.showCoords === false);
   touchControls.setEnabled(!!s.touchUI);
@@ -2805,6 +2825,8 @@ function animate(now) {
       playerLight.intensity += (targetInt - playerLight.intensity) * lerpAmt;
       playerLight.distance += (targetDist - playerLight.distance) * lerpAmt;
       playerLight.color.lerp(targetColor, lerpAmt);
+      playerLight.visible = playerLight.intensity > 0.02;
+      headLight.visible = headlightOn;
     }
 
     if (thirdPerson) {
@@ -2957,7 +2979,7 @@ function animate(now) {
     camera.lookAt(0, 16, 0);
   }
 
-  renderer.render(scene, camera);
+  if (!document.hidden) renderer.render(scene, camera);
 
   // F3 Performance & Debug HUD
   _fpsFrames++;

@@ -376,7 +376,7 @@ export class SkySystem {
     this.nightDome.visible = this.nightDomeMat.opacity > 0.01;
 
     // Gentle cloud drift & time-of-day tinting
-    this.cloudGroup.visible = vis > 0.15;
+    this.cloudGroup.visible = vis > 0.15 && !this.lowSpec;
     if (this.cloudGroup.visible) {
       this.cloudMat.color
         .copy(this.colCloudDay)
@@ -413,7 +413,10 @@ export class SkySystem {
     // Stars visible at night above ground
     const nightAmt = Math.max(0, Math.min(1, (-sunHeight - 0.05) / 0.35)) * vis;
     this.starMat.opacity = nightAmt;
-    this.stars.rotation.y = this.time * 0.5;
+    if (this.stars) {
+      this.stars.visible = nightAmt > 0.01 && !this.lowSpec;
+      if (this.stars.visible) this.stars.rotation.y = this.time * 0.5;
+    }
 
     // Lighting intensities (genuinely dark at night & deep underground; light-emitting blocks brighten nearby!)
     const dayLight = Math.max(0, Math.min(1, (sunHeight + 0.12) / 0.52)) * (1 - ug * 0.85);
@@ -426,5 +429,11 @@ export class SkySystem {
       playerPos.z + 20
     );
     this.dirLight.color.setHex(sunHeight >= -0.05 ? 0xfff8dc : 0x64748b);
+  }
+
+  setLowSpec(enabled) {
+    this.lowSpec = !!enabled;
+    if (this.cloudGroup && this.lowSpec) this.cloudGroup.visible = false;
+    if (this.stars && this.lowSpec) this.stars.visible = false;
   }
 }
