@@ -132,7 +132,7 @@ html, body {
 .hud-btn.danger { border-color: rgba(239, 68, 68, 0.55); color: #fecaca; }
 
 .player-list {
-  position: fixed; top: 68px; right: 14px; display: flex; flex-direction: column; gap: 5px; min-width: 140px;
+  position: fixed; top: 56px; right: 14px; display: flex; flex-direction: column; gap: 5px; min-width: 140px;
 }
 .player-chip {
   padding: 5px 10px; border-radius: 8px; background: rgba(15, 23, 42, 0.72);
@@ -445,7 +445,7 @@ input[type="text"], input[type="password"] {
 }
 
 .world-mode-grid {
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-bottom: 14px;
 }
 .mode-card {
   padding: 10px 8px; border-radius: 12px; border: 2px solid var(--border);
@@ -550,7 +550,7 @@ input[type="text"], input[type="password"] {
   .hotbar { gap: 3px; padding: 4px; max-width: 96vw; }
   .hotbar .slot { width: clamp(32px, 9.4vw, 44px); height: clamp(32px, 9.4vw, 44px); }
   .hotbar .slot img { width: 70%; height: 70%; }
-  .player-list { top: 62px; right: 10px; min-width: 100px; }
+  .player-list { top: 48px; right: 10px; min-width: 100px; }
   .chat-panel {
     top: 84px; left: 10px; right: auto; bottom: auto;
     width: min(220px, 52vw);
@@ -888,18 +888,18 @@ input[type="text"], input[type="password"] {
   cursor: grabbing;
 }
 
-/* Play & Break LED Digital Timer Card (Top-Right) */
+/* Play & Break LED Digital Timer Card (Top-Left beside Clock) */
 .play-timer-card {
   cursor: pointer;
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  min-width: 162px;
-  padding: 7px 12px 6px;
-  border-radius: 12px;
+  gap: 4px;
+  min-width: 156px;
+  padding: 5px 11px 5px;
+  border-radius: 10px;
   background: #0a0e17;
   border: 1px solid rgba(148, 163, 184, 0.34);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.06);
   transition: border-color 0.25s, box-shadow 0.25s, background 0.25s;
   user-select: none;
 }

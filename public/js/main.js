@@ -8,7 +8,7 @@ import { RegionVisualizer } from './regions.js';
 import { SkySystem } from './sky.js?v=20261228a';
 import { SoundEngine } from './sound.js?v=20261205a';
 import { AnimalRenderer } from './animals.js';
-import { WorldExtras } from './worldExtras.js?v=20261228a';
+import { WorldExtras } from './worldExtras.js?v=20261228b';
 import { TouchControls } from './touchControls.js?v=20261128b';
 import { GameUI } from './ui.js?v=20261228a';
 import { getBiomeAt, getBiomeLabel } from '../shared/terrainGen.js';
@@ -1395,7 +1395,7 @@ function handleServerMessage(msg) {
 
     case 'fire_drill_state':
       if (msg.active) {
-        worldExtras.startFireDrill(msg.seed || Date.now());
+        worldExtras.startFireDrill(msg.seed || Date.now(), msg.sandboxOrigin || null);
         document.getElementById('fire-drill-banner')?.classList.remove('hidden');
         ui.toast('🚨 불이야!! 모의 화재 대피 훈련 시작! 계단을 통해 신속히 대피하세요!', 'error');
         try { sound.playFireDrillAudio(); } catch (err) { console.warn('[FireDrillAudio]', err); }

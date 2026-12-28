@@ -16,8 +16,8 @@ import { TrainManager, isRailBlock } from './trains.js';
 import { createJobVillageWorld } from './jobWorld.js';
 import { createCenterWorld } from './centerWorld.js';
 import {
-  stampCenterIntoSandbox, stampVillaIntoSandbox, propagateVillaFrom402, stampSampleTrainLoop, stampCelesvilleIntoSandbox, applyCelesvilleElevatorAnd3FUpdate, alignCelesvilleExteriorTo3F, getSandboxCenterPylon,
-  SANDBOX_CENTER_ORIGIN, SANDBOX_VILLA_ORIGIN, SANDBOX_VILLA_BOUNDS, SANDBOX_CELESVILLE_ORIGIN
+  stampCenterIntoSandbox, stampVillaIntoSandbox, propagateVillaFrom402, stampSampleTrainLoop, stampCelesvilleIntoSandbox, applyCelesvilleElevatorAnd3FUpdate, alignCelesvilleExteriorTo3F, getSandboxCenterPylon, stampJobVillageIntoSandbox,
+  SANDBOX_CENTER_ORIGIN, SANDBOX_VILLA_ORIGIN, SANDBOX_VILLA_BOUNDS, SANDBOX_CELESVILLE_ORIGIN, SANDBOX_JOB_VILLAGE_ORIGIN
 } from './sandboxBuilds.js';
 import {
   stampSubwaySystem, SUBWAY_ELEVATOR_CONFIGS, SubwayController
@@ -122,40 +122,50 @@ const DEFAULT_WARP_BEACONS = [
   { x: 57,  y: 37, z: 23,  name: '🏢 우진셀레스빌' },
   { x: -50, y: 37, z: -48, name: '🏠 삼성시티빌' },
   { x: -50, y: 35, z: 94,  name: '🏫 행복플러스센터' },
+  { x: -78, y: 36, z: 66,  name: '💼 직업체험마을' },
   { x: 110, y: 37, z: -61, name: '🚇 1역 초원중앙역' },
   { x: 195, y: 37, z: -61, name: '🚇 2역 설원파크역' },
   { x: 121, y: 39, z: 115, name: '🚓 행복경찰서' },
   { x: 188, y: 39, z: 115, name: '🚒 행복소방서' }
 ];
 
-const SANDBOX_BUILD_VERSION = 'v14-celesville-exterior-align';
+const SANDBOX_BUILD_VERSION = 'v15-center-reset-jobvillage';
 if (store.config.sandboxBuildVersion !== SANDBOX_BUILD_VERSION) {
-  if (!store.config.sandboxBuildVersion) {
+  const prevVer = store.config.sandboxBuildVersion;
+  if (!prevVer) {
     const resC = stampCenterIntoSandbox(store, SANDBOX_CENTER_ORIGIN);
     console.log(`[SandboxBuilds] Stamped Happiness Plus Center (${resC.sourceLabel}, 180° rotated): ${resC.placed} blocks.`);
     const resV = stampVillaIntoSandbox(store, SANDBOX_VILLA_ORIGIN);
     console.log(`[SandboxBuilds] Stamped 5F Semi-Basement Villa: ${resV.placed} blocks.`);
     stampSampleTrainLoop(store, trains);
   }
-  if (!['v6-celesville-mirror-elev', 'v7-seoul-subway-2stations', 'v8-police-fire-helipads', 'v9-subway-fix-warp-beacons', 'v10-emergency-stairs-jail', 'v11-fire-stairs-open', 'v12-celesville-elev-58-37-48', 'v13-fix-cityville-beacon'].includes(store.config.sandboxBuildVersion)) {
+  if (!['v6-celesville-mirror-elev', 'v7-seoul-subway-2stations', 'v8-police-fire-helipads', 'v9-subway-fix-warp-beacons', 'v10-emergency-stairs-jail', 'v11-fire-stairs-open', 'v12-celesville-elev-58-37-48', 'v13-fix-cityville-beacon', 'v14-celesville-exterior-align'].includes(prevVer)) {
     const resApt = stampCelesvilleIntoSandbox(store, SANDBOX_CELESVILLE_ORIGIN);
     console.log(`[SandboxBuilds] Stamped 10F Woojin Celesville Apt at (${SANDBOX_CELESVILLE_ORIGIN.x}, ${SANDBOX_CELESVILLE_ORIGIN.y}, ${SANDBOX_CELESVILLE_ORIGIN.z}): ${resApt.placed} blocks.`);
   }
-  if (!['v9-subway-fix-warp-beacons', 'v10-emergency-stairs-jail', 'v11-fire-stairs-open', 'v12-celesville-elev-58-37-48', 'v13-fix-cityville-beacon'].includes(store.config.sandboxBuildVersion)) {
+  if (!['v9-subway-fix-warp-beacons', 'v10-emergency-stairs-jail', 'v11-fire-stairs-open', 'v12-celesville-elev-58-37-48', 'v13-fix-cityville-beacon', 'v14-celesville-exterior-align'].includes(prevVer)) {
     const subCount = stampSubwaySystem(store);
     console.log(`[SubwaySystem] Re-stamped 2 underground Seoul Metro stations (entrance pit fixed): ${subCount} blocks.`);
   }
-  if (!['v10-emergency-stairs-jail', 'v11-fire-stairs-open', 'v12-celesville-elev-58-37-48', 'v13-fix-cityville-beacon'].includes(store.config.sandboxBuildVersion)) {
+  if (!['v10-emergency-stairs-jail', 'v11-fire-stairs-open', 'v12-celesville-elev-58-37-48', 'v13-fix-cityville-beacon', 'v14-celesville-exterior-align'].includes(prevVer)) {
     const emgCount = stampEmergencyBuildings(store);
     console.log(`[EmergencyBuildings] Stamped Police & Fire Stations: ${emgCount} blocks.`);
   }
-  if (!['v12-celesville-elev-58-37-48', 'v13-fix-cityville-beacon'].includes(store.config.sandboxBuildVersion)) {
+  if (!['v12-celesville-elev-58-37-48', 'v13-fix-cityville-beacon', 'v14-celesville-exterior-align'].includes(prevVer)) {
     const celUpdated = applyCelesvilleElevatorAnd3FUpdate(store);
     console.log(`[CelesvilleUpdate] Moved elevator to (58,37,48) & rotated 3F (Left=301호, Right=302호): ${celUpdated} blocks.`);
   }
-  // Align 4F..10F & Rooftop exterior to 3F footprint (1F..3F interiors 100% untouched!) + set elevator buttons facing=0
-  const extCount = alignCelesvilleExteriorTo3F(store);
-  console.log(`[CelesvilleExterior] Aligned 4F..10F & Rooftop to 3F footprint (1F..3F untouched): ${extCount} blocks.`);
+  if (prevVer !== 'v14-celesville-exterior-align') {
+    const extCount = alignCelesvilleExteriorTo3F(store);
+    console.log(`[CelesvilleExterior] Aligned 4F..10F & Rooftop to 3F footprint (1F..3F untouched): ${extCount} blocks.`);
+  }
+  // v15: Reset Happiness Plus Center structure (restoring elevator & hydrants) + stamp Job Village beside it!
+  if (prevVer) {
+    const resC = stampCenterIntoSandbox(store, SANDBOX_CENTER_ORIGIN);
+    console.log(`[SandboxBuilds] Reset Happiness Plus Center (${resC.sourceLabel}, 180° rotated): ${resC.placed} blocks.`);
+  }
+  const resJob = stampJobVillageIntoSandbox(store, SANDBOX_JOB_VILLAGE_ORIGIN);
+  console.log(`[SandboxBuilds] Stamped Job Village beside Happiness Plus Center at (${SANDBOX_JOB_VILLAGE_ORIGIN.x}, ${SANDBOX_JOB_VILLAGE_ORIGIN.y}, ${SANDBOX_JOB_VILLAGE_ORIGIN.z}): ${resJob.placed} blocks.`);
   // Ensure invisible admin-only Warp Beacons are present at all major landmarks
   for (const wb of DEFAULT_WARP_BEACONS) {
     store.setBlock(wb.x, wb.y, wb.z, 'warp_beacon', 'System');
@@ -402,10 +412,27 @@ function getCelesvilleElevatorPayload() {
   };
 }
 
-// Accessible 3-Stop Elevators for Subway Station 1 & Station 2 + Rooftop Police & Fire Helicopters!
+// Accessible 3-Stop Elevators for Subway Station 1 & Station 2 + Rooftop Police & Fire Helicopters + Sandbox Happiness Plus Center 1F~7F Elevator!
+const SANDBOX_CENTER_ELEV_CONFIG = {
+  id: 'sandbox_center',
+  minX: SANDBOX_CENTER_ORIGIN.x - (-14),      // -61
+  maxX: SANDBOX_CENTER_ORIGIN.x - (-15) + 1,  // -59 (width 2: X = -61, -60)
+  minZ: SANDBOX_CENTER_ORIGIN.z - (-7),       // 101
+  maxZ: SANDBOX_CENTER_ORIGIN.z - (-9) + 1,   // 104 (depth 3: Z = 101, 102, 103)
+  doorZ: SANDBOX_CENTER_ORIGIN.z - (-6),      // 100
+  doorXs: [SANDBOX_CENTER_ORIGIN.x - (-14), SANDBOX_CENTER_ORIGIN.x - (-15)], // [-61, -60]
+  doorFacing: 0, // Opens North (-Z) toward lobby
+  buttonX: SANDBOX_CENTER_ORIGIN.x - (-13),   // -62
+  buttonZ: SANDBOX_CENTER_ORIGIN.z - (-5),    // 99
+  floors: [1, 2, 3, 4, 5, 6, 7].map((f) => ({
+    floor: f,
+    label: `${f}F`,
+    y: SANDBOX_CENTER_ORIGIN.y + (f - 1) * 6
+  }))
+};
 const subwayElevators = new Map();
-for (const cfg of [...SUBWAY_ELEVATOR_CONFIGS, ...EMERGENCY_HELI_CONFIGS]) {
-  const startIdx = cfg.kind === 'helicopter' ? 0 : 2; // Helis start landed on Roof (floor 1); Subway elevs start at Ground 1F (floor 3)
+for (const cfg of [SANDBOX_CENTER_ELEV_CONFIG, ...SUBWAY_ELEVATOR_CONFIGS, ...EMERGENCY_HELI_CONFIGS]) {
+  const startIdx = (cfg.kind === 'helicopter' || cfg.id === 'sandbox_center') ? 0 : 2;
   subwayElevators.set(cfg.id, {
     id: cfg.id,
     config: cfg,
@@ -625,6 +652,67 @@ function stopCenterFireDrill(by = '') {
     type: 'chat', system: true,
     text: `✅ 모의 화재 대피 훈련이 종료되었습니다.${by ? ` (${by})` : ''}`
   }, null, 'center');
+}
+
+let sandboxFireDrill = { active: false, seed: 0, by: '', floor: 0, timer: null };
+
+function openSandboxCenterEvacuationDoors() {
+  const ox = SANDBOX_CENTER_ORIGIN.x, oy = SANDBOX_CENTER_ORIGIN.y, oz = SANDBOX_CENTER_ORIGIN.z;
+  const changes = [];
+  const openDoorPair = (cx, cy, cz, openId, facing) => {
+    const sx = ox - cx, sy = oy + (cy - 4), sz = oz - cz;
+    const rotFacing = (facing + 2) & 3;
+    for (const dy of [0, 1]) {
+      if (store.inBounds(sx, sy + dy, sz)) {
+        const cur = store.getBlock(sx, sy + dy, sz);
+        if (cur && cur.startsWith('door_') && cur.endsWith('_closed')) {
+          store.setBlock(sx, sy + dy, sz, openId, 'FireDrill');
+          store.setFacing(sx, sy + dy, sz, rotFacing);
+          changes.push({ x: sx, y: sy + dy, z: sz, block: openId, facing: rotFacing });
+        }
+      }
+    }
+  };
+  for (let f = 0; f < 6; f++) openDoorPair(-11, 5 + f * 6, -5, 'door_stone_open', 2);
+  openDoorPair(20, 11, -8, 'door_glass_open', 1);
+  openDoorPair(20, 11, -7, 'door_glass_open', 1);
+  for (const ez of [-5, -4, -3]) openDoorPair(-21, 5, ez, 'door_glass_open', 3);
+  if (changes.length > 0) broadcast({ type: 'blocks_batch', changes, by: 'FireDrill' }, null, 'sandbox');
+}
+
+function startSandboxFireDrill(by, floorNum = 0) {
+  if (sandboxFireDrill.timer) clearTimeout(sandboxFireDrill.timer);
+  sandboxFireDrill.active = true;
+  sandboxFireDrill.seed = Date.now();
+  sandboxFireDrill.by = by;
+  sandboxFireDrill.floor = floorNum;
+  openSandboxCenterEvacuationDoors();
+  broadcast({
+    type: 'fire_drill_state',
+    active: true,
+    seed: sandboxFireDrill.seed,
+    by,
+    floor: floorNum,
+    sandboxOrigin: SANDBOX_CENTER_ORIGIN
+  }, null, 'sandbox');
+  broadcast({
+    type: 'chat', system: true,
+    text: `🚨 [행복플러스센터 모의 화재 대피 훈련] ${by}님이 ${floorNum ? `${floorNum}층 ` : ''}소화전 비상벨을 눌렀습니다! 2~7층은 계단→2층 후문으로, 1층은 1층 정문으로 대피하세요!`
+  }, null, 'sandbox');
+  sandboxFireDrill.timer = setTimeout(() => {
+    stopSandboxFireDrill('자동 종료');
+  }, 95_000);
+}
+
+function stopSandboxFireDrill(by = '') {
+  if (sandboxFireDrill.timer) { clearTimeout(sandboxFireDrill.timer); sandboxFireDrill.timer = null; }
+  if (!sandboxFireDrill.active) return;
+  sandboxFireDrill.active = false;
+  broadcast({ type: 'fire_drill_state', active: false, by }, null, 'sandbox');
+  broadcast({
+    type: 'chat', system: true,
+    text: `✅ 행복플러스센터 모의 화재 대피 훈련이 종료되었습니다.${by ? ` (${by})` : ''}`
+  }, null, 'sandbox');
 }
 
 // Shared in-game clock & weather
@@ -2528,20 +2616,23 @@ wss.on('connection', (ws) => {
       }
 
       case 'fire_hydrant_press': {
-        if (player.world !== 'center') return;
-        const y = Number(msg.y || 5);
-        const floorNum = Math.max(1, Math.min(7, Math.floor((y - 4) / 6) + 1));
-        if (centerFireDrill.active) {
-          stopCenterFireDrill(player.nickname);
-        } else {
-          startCenterFireDrill(player.nickname, floorNum);
+        if (player.world === 'center') {
+          const y = Number(msg.y || 5);
+          const floorNum = Math.max(1, Math.min(7, Math.floor((y - 4) / 6) + 1));
+          if (centerFireDrill.active) stopCenterFireDrill(player.nickname);
+          else startCenterFireDrill(player.nickname, floorNum);
+        } else if (player.world === 'sandbox') {
+          const y = Number(msg.y || SANDBOX_CENTER_ORIGIN.y + 1);
+          const floorNum = Math.max(1, Math.min(7, Math.floor((y - SANDBOX_CENTER_ORIGIN.y) / 6) + 1));
+          if (sandboxFireDrill.active) stopSandboxFireDrill(player.nickname);
+          else startSandboxFireDrill(player.nickname, floorNum);
         }
         break;
       }
 
       case 'fire_drill_stop': {
-        if (player.world !== 'center') return;
-        stopCenterFireDrill(player.nickname);
+        if (player.world === 'center') stopCenterFireDrill(player.nickname);
+        else if (player.world === 'sandbox') stopSandboxFireDrill(player.nickname);
         break;
       }
 
@@ -3746,15 +3837,18 @@ wss.on('connection', (ws) => {
           return;
         }
         if (text === '/화재훈련' || text === '/화재대피') {
-          if (player.world !== 'center') {
-            send(ws, { type: 'toast', level: 'warn', text: '🏢 행복플러스센터 구역에서만 모의 화재 대피 훈련을 실행할 수 있습니다.' });
-            return;
+          if (player.world === 'center') {
+            startCenterFireDrill(player.nickname, Math.max(1, Math.min(7, Math.floor((player.y - 4) / 6) + 1)));
+          } else if (player.world === 'sandbox') {
+            startSandboxFireDrill(player.nickname, Math.max(1, Math.min(7, Math.floor((player.y - SANDBOX_CENTER_ORIGIN.y) / 6) + 1)));
+          } else {
+            send(ws, { type: 'toast', level: 'warn', text: '🏢 행복플러스센터 또는 자유건축월드에서 모의 화재 대피 훈련을 실행할 수 있습니다.' });
           }
-          startCenterFireDrill(player.nickname, Math.max(1, Math.min(7, Math.floor((player.y - 4) / 6) + 1)));
           return;
         }
         if (text === '/화재종료') {
           if (player.world === 'center') stopCenterFireDrill(player.nickname);
+          else if (player.world === 'sandbox') stopSandboxFireDrill(player.nickname);
           return;
         }
         if (text === '/행플복구') {

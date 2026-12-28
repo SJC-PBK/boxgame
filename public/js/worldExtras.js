@@ -1393,7 +1393,7 @@ export class WorldExtras {
     return tex;
   }
 
-  startFireDrill(seed = Date.now()) {
+  startFireDrill(seed = Date.now(), sandboxOrigin = null) {
     this.stopFireDrill();
     let s = (Number(seed) || 12345) >>> 0;
     const rand = () => {
@@ -1493,6 +1493,16 @@ export class WorldExtras {
           pts.push({ x: 18.5, y: 11, z: -7.5 + jitter * 0.3 });
           pts.push({ x: 22.0, y: 11, z: -7.5 + jitter * 0.3 });
           pts.push({ x: 24.5 + rand() * 9.5, y: 11, z: -10.0 + rand() * 7.5 });
+        }
+
+        if (sandboxOrigin) {
+          for (let pi = 0; pi < pts.length; pi++) {
+            pts[pi] = {
+              x: sandboxOrigin.x - pts[pi].x,
+              y: sandboxOrigin.y + (pts[pi].y - 4),
+              z: sandboxOrigin.z - pts[pi].z
+            };
+          }
         }
 
         g.position.set(pts[0].x, pts[0].y, pts[0].z);

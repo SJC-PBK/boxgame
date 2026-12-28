@@ -2,9 +2,11 @@
 // 1. Happiness Plus Center Clone (from saved snapshot #13, rotated 180° so 1F Main Entrance faces spawn!) at (-75, 34, 94)
 // 2. 5-Story Semi-Basement Family Villa (401호 & 402호 mirror-symmetric, side-by-side front doors & split UP/DOWN stairwell) at (-78, 36, -45)
 import { createCenterWorld } from './centerWorld.js';
+import { createJobVillageWorld } from './jobWorld.js';
 import { BLOCKS } from './blocks.js';
 
 export const SANDBOX_CENTER_ORIGIN = { x: -75, y: 34, z: 94 };
+export const SANDBOX_JOB_VILLAGE_ORIGIN = { x: -78, y: 35, z: 58 };
 export const SANDBOX_VILLA_ORIGIN = { x: -78, y: 36, z: -45 };
 export const SANDBOX_VILLA_BOUNDS = { minX: -80, maxX: -42, minY: 30, maxY: 64, minZ: -66, maxZ: -24 };
 export const SANDBOX_CELESVILLE_ORIGIN = { x: 48, y: 36, z: 28 };
@@ -1409,4 +1411,76 @@ export function alignCelesvilleExteriorTo3F(store) {
   store.saveNow('world');
   store.saveNow('facings');
   return placed;
+}
+
+// Stamp Job Experience Village (Boxworld Cafe + Barista Stations + Plaza + Trees + Signs)
+// right beside Happiness Plus Center in Sandbox World at (-78, 35, 58)!
+export function stampJobVillageIntoSandbox(store, origin = SANDBOX_JOB_VILLAGE_ORIGIN) {
+  const jw = createJobVillageWorld();
+  const numToId = {};
+  for (const [id, def] of Object.entries(BLOCKS)) numToId[def.numId] = id;
+
+  const minJX = -17, maxJX = 17;
+  const minJZ = -16, maxJZ = 16;
+  const minJY = 4, maxJY = 16;
+
+  // 1. Solid foundation pad (origin.y - 4 .. origin.y - 1) & clear headroom above
+  for (let jx = minJX; jx <= maxJX; jx++) {
+    const sx = origin.x + jx;
+    for (let jz = minJZ; jz <= maxJZ; jz++) {
+      const sz = origin.z + jz;
+      for (let fy = origin.y - 4; fy < origin.y; fy++) {
+        if (store.inBounds(sx, fy, sz)) store.setBlock(sx, fy, sz, 'stone', 'System');
+      }
+      for (let cy = origin.y; cy <= origin.y + (maxJY - 4) + 4; cy++) {
+        if (store.inBounds(sx, cy, sz)) store.setBlock(sx, cy, sz, null, 'System');
+      }
+    }
+  }
+
+  let placed = 0;
+  const SX = jw.bounds.maxX - jw.bounds.minX + 1;
+  const SZ = jw.bounds.maxZ - jw.bounds.minZ + 1;
+  const getJobBlock = (x, y, z) => {
+    const idx = (x - jw.bounds.minX) + SX * ((z - jw.bounds.minZ) + SZ * (y - jw.bounds.minY));
+    return numToId[jw.grid[idx]] || null;
+  };
+
+  for (let jy = minJY; jy <= maxJY; jy++) {
+    const sy = origin.y + (jy - 4);
+    for (let jx = minJX; jx <= maxJX; jx++) {
+      const sx = origin.x + jx;
+      for (let jz = minJZ; jz <= maxJZ; jz++) {
+        const sz = origin.z + jz;
+        if (!store.inBounds(sx, sy, sz)) continue;
+        const bId = getJobBlock(jx, jy, jz);
+        if (!bId || bId === 'bedrock') continue;
+        store.setBlock(sx, sy, sz, bId, 'System');
+        placed++;
+      }
+    }
+  }
+
+  // Copy Job Village signs
+  for (const s of Object.values(jw.signs || {})) {
+    const sx = origin.x + s.x;
+    const sy = origin.y + (s.y - 4);
+    const sz = origin.z + s.z;
+    if (store.inBounds(sx, sy, sz)) {
+      store.signs[`${sx},${sy},${sz}`] = { x: sx, y: sy, z: sz, text: s.text, author: s.author || 'System' };
+    }
+  }
+
+  // Connecting cobblestone walkway south (Z = origin.z + 15 .. 78) straight to Happiness Plus Center!
+  for (let sx = origin.x - 2; sx <= origin.x + 2; sx++) {
+    for (let sz = origin.z + 15; sz <= 78; sz++) {
+      if (!store.inBounds(sx, origin.y, sz)) continue;
+      store.setBlock(sx, origin.y, sz, 'cobble', 'System');
+      for (let hy = 1; hy <= 4; hy++) store.setBlock(sx, origin.y + hy, sz, null, 'System');
+    }
+  }
+
+  store.saveNow('world');
+  store.saveNow('signs');
+  return { placed };
 }
