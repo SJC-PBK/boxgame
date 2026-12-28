@@ -1080,9 +1080,17 @@ document.getElementById('btn-train-retrieve')?.addEventListener('click', (e) => 
   send({ type: 'train_remove', trainId: tid });
 });
 
-const lockedLoginWorld = detectLockedWorldFromPath();
+const detectedPathWorld = detectLockedWorldFromPath();
+// On /world, show both Sandbox and Happiness Plus Center buttons (with Sandbox pre-selected);
+// only lock /hplus and /job direct links to their dedicated world.
+const lockedLoginWorld = (detectedPathWorld && detectedPathWorld !== 'sandbox') ? detectedPathWorld : null;
+if (detectedPathWorld) {
+  selectedLoginWorld = detectedPathWorld;
+  document.querySelectorAll('.mode-card').forEach((c) => {
+    c.classList.toggle('active', c.dataset.world === selectedLoginWorld);
+  });
+}
 if (lockedLoginWorld) {
-  selectedLoginWorld = lockedLoginWorld;
   document.querySelector('.world-mode-grid')?.classList.add('hidden');
   const banner = document.getElementById('locked-world-banner');
   if (banner) {
