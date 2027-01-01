@@ -1329,7 +1329,7 @@ function drawItemIcon(def) {
         px(8, 12, 3, 4, tc.dark);
         px(9, 12, 2, 3, tc.hi);    // Sharp pointed tip
         px(10, 4, 9, 1, tc.hi);
-      } else if (def.toolType === 'sword') {
+      } else if (def.toolType === 'sword' && def.id === 'sabo_sword') {
         // Legendary glowing crimson-gold Sabo Sword (⚔️ 사보검)!
         px(3, 25, 5, 5, '#eab308');
         px(4, 26, 3, 3, '#fef08a');
@@ -1342,6 +1342,36 @@ function drawItemIcon(def) {
           px(17 + i, 13 - i, 2, 2, '#fda4af');
         }
         px(27, 2, 3, 3, '#ffffff');
+      } else if (def.toolType === 'sword') {
+        // Tiered Sword icon (wood -> stone -> iron -> diamond)
+        px(4, 24, 4, 4, '#78350f');
+        px(9, 16, 9, 3, '#92400e');
+        px(12, 17, 3, 8, '#92400e');
+        for (let i = 0; i < 13; i++) {
+          px(14 + i, 16 - i, 4, 4, tc.dark);
+          px(15 + i, 15 - i, 3, 3, tc.main);
+          px(16 + i, 14 - i, 1, 1, tc.hi);
+        }
+      } else if (def.toolType === 'bow') {
+        // Tiered Bow icon with taut white string & arrow!
+        ctx.strokeStyle = '#f8fafc';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(8, 6); ctx.lineTo(25, 23); ctx.stroke();
+        px(8, 4, 6, 3, tc.main); px(14, 5, 5, 3, tc.main);
+        px(19, 8, 4, 4, tc.dark); px(22, 12, 3, 5, tc.main);
+        px(23, 17, 3, 6, tc.dark);
+        px(10, 6, 4, 2, tc.hi);
+        // Nocked arrow
+        for (let i = 0; i < 14; i++) px(7 + i, 22 - i, 2, 2, '#d97706');
+        px(21, 7, 4, 4, tc.hi);
+      } else if (def.toolType === 'gun') {
+        // Sleek Admin Energy Gun icon!
+        px(4, 11, 22, 7, '#1e293b');
+        px(6, 12, 18, 4, '#334155');
+        px(8, 13, 12, 2, '#38bdf8');
+        px(24, 12, 4, 3, '#7dd3fc');
+        px(7, 18, 5, 9, '#0f172a');
+        px(12, 18, 4, 3, '#475569');
       }
       return;
     }
@@ -1353,6 +1383,19 @@ function drawItemIcon(def) {
         ctx.fillStyle = '#84cc16';
         ctx.fillRect(4, 9, 2, 2); ctx.fillRect(8, 6, 2, 2); ctx.fillRect(10, 10, 2, 2); ctx.fillRect(6, 11, 2, 2);
         break;
+      case 'arrow_basic':
+      case 'arrow_iron':
+      case 'arrow_gold':
+      case 'arrow_diamond': {
+        const tipCol = id === 'arrow_diamond' ? '#22d3ee' : (id === 'arrow_gold' ? '#facc15' : (id === 'arrow_iron' ? '#e2e8f0' : '#a8a29e'));
+        ctx.fillStyle = '#92400e';
+        for (let i = 3; i <= 11; i++) ctx.fillRect(i, 14 - i, 2, 2);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(2, 11, 3, 3); // white wool fletching
+        ctx.fillStyle = tipCol;
+        ctx.fillRect(10, 2, 4, 4); // arrow head
+        break;
+      }
       case 'wheat':
         ctx.fillStyle = '#eab308';
         for (let i = 3; i <= 12; i++) ctx.fillRect(i, 15 - i, 2, 2);

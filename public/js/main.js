@@ -1,8 +1,8 @@
 import * as THREE from '../vendor/three/three.module.min.js';
-import { TextureLibrary } from './textures.js?v=20270101b';
+import { TextureLibrary } from './textures.js?v=20270102a';
 import { WorldRenderer } from './worldRenderer.js?v=20270101b';
 import { RemotePlayers, createAvatarRig, applySkinToRig, setRigHeldItem } from './players.js?v=20261205h';
-import { FirstPersonHand } from './heldItem.js?v=20261205h';
+import { FirstPersonHand } from './heldItem.js?v=20270102a';
 import { BlueprintProjector } from './blueprint.js';
 import { RegionVisualizer } from './regions.js';
 import { SkySystem } from './sky.js?v=20261228a';
@@ -12,7 +12,7 @@ import { MonsterRenderer } from './monsters.js?v=20270101a';
 import { EventRenderer } from './events.js?v=20270101c';
 import { WorldExtras } from './worldExtras.js?v=20261228b';
 import { TouchControls } from './touchControls.js?v=20261128b';
-import { GameUI } from './ui.js?v=20270101d';
+import { GameUI } from './ui.js?v=20270102a';
 import { getBiomeAt, getBiomeLabel } from '../shared/terrainGen.js';
 
 // Global contextmenu suppression (fixes right-click browser menu when opening chests/furnaces!)
@@ -104,6 +104,48 @@ let activeChallengeEndAt = 0;
 let activeChallengeTopic = '';
 let dolphinBuffUntil = 0;
 let lastDolphinCheckAt = 0;
+
+// Ranged Weapon Projectile Tracer FX (Bow Arrows & Admin Energy Gun Beams)
+const _shotTracers = [];
+let _lastRangedFireAt = 0;
+function spawnShotTracer(fromPos, dirVec, dist, isGun = false) {
+  const len = Math.max(0.5, dist);
+  const geo = new THREE.BoxGeometry(isGun ? 0.06 : 0.04, isGun ? 0.06 : 0.04, len);
+  const mat = new THREE.MeshBasicMaterial({
+    color: isGun ? 0x38bdf8 : 0xfde047,
+    transparent: true,
+    opacity: 0.92
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  const mid = fromPos.clone().addScaledVector(dirVec, len * 0.5);
+  mesh.position.copy(mid);
+  mesh.lookAt(fromPos.clone().addScaledVector(dirVec, len + 1));
+  scene.add(mesh);
+  _shotTracers.push({ mesh, geo, mat, life: isGun ? 0.14 : 0.22, maxLife: isGun ? 0.14 : 0.22 });
+}
+
+function tryFireRangedWeapon() {
+  const activeId = ui.getActiveItemId();
+  const def = activeId ? catalog[activeId] : null;
+  if (!def || (def.toolType !== 'bow' && def.toolType !== 'gun')) return false;
+  const now = performance.now();
+  if (now - _lastRangedFireAt < (def.cooldownMs || 800)) return true;
+  _lastRangedFireAt = now;
+
+  const eyePos = getEyePos();
+  const lookDir = getLookDir();
+  const range = def.range || 5.5;
+  const hit = monsterRenderer.raycast(eyePos, lookDir, range);
+  const visDist = hit ? eyePos.distanceTo(hit.point) : range;
+  const muzzle = eyePos.clone().addScaledVector(lookDir, 0.55);
+  muzzle.y -= 0.12;
+  spawnShotTracer(muzzle, lookDir, visDist, def.toolType === 'gun');
+  fpHand?.triggerSwing();
+  if (def.toolType === 'gun') sound.playWarp();
+  else sound.playDoor();
+  send({ type: 'ranged_attack', weaponId: def.id, monsterId: hit ? hit.id : null });
+  return true;
+}
 
 function updateEventStatsUI(stats) {
   if (!stats || !elHudEventPill) return;
@@ -730,11 +772,12 @@ const touchControls = new TouchControls(canvas, {
       send({ type: 'train_remove', trainId: trainHitL.trainId });
       return;
     }
+    if (tryFireRangedWeapon()) return;
     const monsterHit = monsterRenderer.raycast(eyePos, lookDir, 5.0);
     if (monsterHit) {
       fpHand?.triggerSwing();
       sound.playHit('dirt');
-      send({ type: 'monster_hit', id: monsterHit.id });
+      send({ type: 'monster_hit', id: monsterHit.id, weaponId: ui.getActiveItemId() });
       return;
     }
     const animalHit = animalRenderer.raycast(eyePos, lookDir, 4.8);
@@ -2162,11 +2205,12 @@ canvas.addEventListener('mousedown', (e) => {
       send({ type: 'train_remove', trainId: trainHitL.trainId });
       return;
     }
+    if (tryFireRangedWeapon()) return;
     const monsterHit = monsterRenderer.raycast(eyePos, lookDir, 5.0);
     if (monsterHit) {
       fpHand?.triggerSwing();
       sound.playHit('dirt');
-      send({ type: 'monster_hit', id: monsterHit.id });
+      send({ type: 'monster_hit', id: monsterHit.id, weaponId: ui.getActiveItemId() });
       return;
     }
     const animalHit = animalRenderer.raycast(eyePos, lookDir, 4.8);
@@ -2397,11 +2441,12 @@ window.addEventListener('keydown', (e) => {
         send({ type: 'train_remove', trainId: trainHitL.trainId });
         return;
       }
-      const monsterHit = monsterRenderer.raycast(eyePos, lookDir, 5.0);
+      if (tryFireRangedWeapon()) return;
+    const monsterHit = monsterRenderer.raycast(eyePos, lookDir, 5.0);
     if (monsterHit) {
       fpHand?.triggerSwing();
       sound.playHit('dirt');
-      send({ type: 'monster_hit', id: monsterHit.id });
+      send({ type: 'monster_hit', id: monsterHit.id, weaponId: ui.getActiveItemId() });
       return;
     }
     const animalHit = animalRenderer.raycast(eyePos, lookDir, 4.8);
@@ -2880,6 +2925,18 @@ function animate(now) {
     animalRenderer.update(dt);
     monsterRenderer.update(dt, camera.position);
     eventRenderer.update(dt);
+    for (let i = _shotTracers.length - 1; i >= 0; i--) {
+      const tr = _shotTracers[i];
+      tr.life -= dt;
+      if (tr.life <= 0) {
+        scene.remove(tr.mesh);
+        tr.geo.dispose();
+        tr.mat.dispose();
+        _shotTracers.splice(i, 1);
+      } else {
+        tr.mat.opacity = Math.max(0, tr.life / tr.maxLife);
+      }
+    }
     if (activeChallengeEndAt > 0 && elChallengeBannerText) {
       const rem = Math.max(0, Math.ceil((activeChallengeEndAt - Date.now()) / 1000));
       elChallengeBannerText.innerHTML = `🏗️ <b>10분 건축 챌린지:</b> ${activeChallengeTopic} · 남은 시간 <b>${formatMinSec(rem)}</b>`;

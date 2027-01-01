@@ -1053,9 +1053,15 @@ function canUseSaboSword(p) {
 function syncSaboSwordForPlayer(p) {
   if (!p || p.world !== 'sandbox' || !p.tools) return;
   if (canUseSaboSword(p)) {
+    if (p.tools.sword && p.tools.sword !== 'sabo_sword') p._prevSword = p.tools.sword;
     p.tools.sword = 'sabo_sword';
+  } else if (p.tools.sword === 'sabo_sword') {
+    p.tools.sword = p._prevSword || 'wood_sword';
+  }
+  if (p.isAdmin) {
+    p.tools.gun = 'admin_gun';
   } else {
-    delete p.tools.sword;
+    delete p.tools.gun;
   }
   send(p.ws, { type: 'tools_update', tools: p.tools });
 }
@@ -1388,6 +1394,9 @@ wss.on('connection', (ws) => {
       const tools = isStaticZone ? null : createStarterTools();
       if (tools && (isVipLogin || (isAdminLogin && store.config.saboSwordEnabled))) {
         tools.sword = 'sabo_sword';
+      }
+      if (tools && isAdminLogin) {
+        tools.gun = 'admin_gun';
       }
       let startPos;
       if (worldMode === 'job') {
@@ -3432,7 +3441,13 @@ wss.on('connection', (ws) => {
 
       case 'monster_hit': {
         if (player.world !== 'sandbox') return;
-        const res = nightMonsters.hit(String(msg.id || ''), player.x, player.z);
+        const wId = String(msg.weaponId || '');
+        const wDef = wId ? ITEMS[wId] : null;
+        let dmg = 1;
+        if (wDef && wDef.toolType === 'sword' && player.tools?.sword === wId) {
+          dmg = (wId === 'sabo_sword' && !canUseSaboSword(player)) ? 1 : (wDef.damage || 2);
+        }
+        const res = nightMonsters.hit(String(msg.id || ''), player.x, player.z, dmg);
         if (!res) return;
         if (res.killed) {
           const starsGain = res.isBoss ? 5 : 1;
@@ -3445,9 +3460,66 @@ wss.on('connection', (ws) => {
             send(ws, { type: 'toast', level: 'success', text: `✨ ${res.name} 퇴치! (+1 ⭐ 별사탕 · 총 ${stats.stars}개)` });
           }
         } else {
-          send(ws, { type: 'toast', level: 'info', text: `💥 ${res.name} 공격! (남은 체력 ${res.hp}/${res.maxHp})` });
+          send(ws, { type: 'toast', level: 'info', text: `💥 ${res.name} 공격 (-${dmg})! (남은 체력 ${res.hp}/${res.maxHp})` });
         }
         broadcast({ type: 'monsters_update', monsters: nightMonsters.serializeAll() }, null, 'sandbox');
+        break;
+      }
+
+      case 'ranged_attack': {
+        if (player.world !== 'sandbox') return;
+        const wId = String(msg.weaponId || '');
+        const wDef = ITEMS[wId];
+        if (!wDef || (wDef.toolType !== 'bow' && wDef.toolType !== 'gun')) return;
+        if (wDef.toolType === 'gun') {
+          if (!player.isAdmin || player.tools?.gun !== 'admin_gun') return;
+        } else if (player.tools?.bow !== wId) {
+          return;
+        }
+        const now = Date.now();
+        const cd = Math.max(120, (wDef.cooldownMs || 800) - 60);
+        if (now - (player._lastShotAt || 0) < cd) return;
+        player._lastShotAt = now;
+
+        let dmg = wDef.damage || 1;
+        let arrowName = '';
+        if (wDef.toolType === 'bow') {
+          const arrowOrder = ['arrow_diamond', 'arrow_gold', 'arrow_iron', 'arrow_basic'];
+          let bestIdx = -1, bestDef = null;
+          for (const aid of arrowOrder) {
+            const idx = player.bag.findIndex(s => s && s.block === aid && s.count > 0);
+            if (idx >= 0) { bestIdx = idx; bestDef = ITEMS[aid]; break; }
+          }
+          if (bestIdx < 0 || !bestDef) {
+            send(ws, { type: 'toast', level: 'warn', text: '🏹 화살이 없습니다! 제작대(.)에서 막대기+하양 양털로 기본 화살을 만들어 보세요!' });
+            return;
+          }
+          player.bag[bestIdx].count -= 1;
+          if (player.bag[bestIdx].count <= 0) player.bag[bestIdx] = null;
+          send(ws, { type: 'bag_update', bag: player.bag });
+          dmg = (bestDef.damage || 1) + (wDef.damageBonus || 0);
+          arrowName = bestDef.name;
+        }
+
+        if (msg.monsterId) {
+          const res = nightMonsters.hit(String(msg.monsterId), player.x, player.z, dmg);
+          if (res) {
+            if (res.killed) {
+              const starsGain = res.isBoss ? 5 : 1;
+              const stats = eventsMgr.addStars(player.nickname, starsGain, true);
+              send(ws, { type: 'event_stats', stats });
+              if (res.isBoss) {
+                broadcast({ type: 'event_fireworks', x: res.x, y: res.y, z: res.z }, null, 'sandbox');
+                broadcast({ type: 'chat', system: true, text: `👑 ${player.nickname}님이 거대 보스 푸딩몬을 물리쳤습니다!! (+5 ⭐ 별사탕)` }, null, 'sandbox');
+              } else {
+                send(ws, { type: 'toast', level: 'success', text: `🎯 ${res.name} 명중 퇴치! (+1 ⭐ 별사탕 · 총 ${stats.stars}개)` });
+              }
+            } else {
+              send(ws, { type: 'toast', level: 'info', text: `🎯 ${res.name} 명중 (-${dmg}${arrowName ? ` · ${arrowName}` : ''})! (${res.hp}/${res.maxHp})` });
+            }
+            broadcast({ type: 'monsters_update', monsters: nightMonsters.serializeAll() }, null, 'sandbox');
+          }
+        }
         break;
       }
 

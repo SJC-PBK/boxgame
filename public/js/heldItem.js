@@ -9,7 +9,7 @@ export function buildHeldItemMesh(itemId, catalog, textures) {
     const group = new THREE.Group();
 
     // Legendary 3D Crimson-Gold Sabo Sword (matches hotbar icon — both 1st-person & 3rd-person!)
-    if (def.toolType === 'sword') {
+    if (def.id === 'sabo_sword') {
       const goldMat   = new THREE.MeshStandardMaterial({ color: '#facc15', metalness: 0.65, roughness: 0.25 });
       const gripMat   = new THREE.MeshLambertMaterial({ color: '#450a0a' });
       const bladeMat  = new THREE.MeshStandardMaterial({ color: '#dc2626', emissive: '#7f1d1d', emissiveIntensity: 0.45, metalness: 0.4, roughness: 0.2 });
@@ -51,6 +51,66 @@ export function buildHeldItemMesh(itemId, catalog, textures) {
 
       group.add(pommel, grip, gripRing, guardMain, wingF, wingB, gem, bladeBase, bladeEdge, fuller, tipMid, tipEnd);
       group.rotation.set(-0.34, 0.14, 0.06);
+      return group;
+    }
+
+    // Tiered 3D Sword (wood -> stone -> iron -> diamond)
+    if (def.toolType === 'sword') {
+      const gripMat  = new THREE.MeshLambertMaterial({ color: '#784820' });
+      const bladeMat = new THREE.MeshLambertMaterial({ color: def.color || '#cbd5e1' });
+      const grip = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.16, 0.05), gripMat);
+      grip.position.set(0, 0.05, 0);
+      const guard = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.05, 0.22), gripMat);
+      guard.position.set(0, 0.15, 0);
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.42, 0.10), bladeMat);
+      blade.position.set(0, 0.38, 0);
+      const tip = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.09, 0.06), bladeMat);
+      tip.position.set(0, 0.62, 0);
+      group.add(grip, guard, blade, tip);
+      group.rotation.set(-0.34, 0.14, 0.06);
+      return group;
+    }
+
+    // Tiered 3D Bow (curved limbs + taut white bowstring + nocked arrow)
+    if (def.toolType === 'bow') {
+      const limbMat = new THREE.MeshLambertMaterial({ color: def.color || '#a16207' });
+      const strMat  = new THREE.MeshBasicMaterial({ color: '#f8fafc' });
+      const tipMat  = new THREE.MeshLambertMaterial({ color: '#e2e8f0' });
+      const center = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.18, 0.06), limbMat);
+      center.position.set(0, 0.24, -0.06);
+      const topLimb = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.22, 0.05), limbMat);
+      topLimb.position.set(0, 0.40, 0.01);
+      topLimb.rotation.x = 0.45;
+      const botLimb = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.22, 0.05), limbMat);
+      botLimb.position.set(0, 0.08, 0.01);
+      botLimb.rotation.x = -0.45;
+      const string = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.46, 0.012), strMat);
+      string.position.set(0, 0.24, 0.09);
+      const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.022, 0.42), limbMat);
+      shaft.position.set(0, 0.24, -0.06);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.045, 0.06), tipMat);
+      head.position.set(0, 0.24, -0.28);
+      group.add(center, topLimb, botLimb, string, shaft, head);
+      return group;
+    }
+
+    // Admin-Only 3D Sci-Fi Energy Gun
+    if (def.toolType === 'gun') {
+      const bodyMat = new THREE.MeshLambertMaterial({ color: '#1e293b' });
+      const trimMat = new THREE.MeshLambertMaterial({ color: '#475569' });
+      const glowMat = new THREE.MeshBasicMaterial({ color: '#38bdf8' });
+      const grip = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.18, 0.08), bodyMat);
+      grip.position.set(0, 0.08, 0.06);
+      grip.rotation.x = 0.22;
+      const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.11, 0.36), bodyMat);
+      receiver.position.set(0, 0.20, -0.06);
+      const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.22), trimMat);
+      barrel.position.set(0, 0.21, -0.32);
+      const core = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.04, 0.22), glowMat);
+      core.position.set(0, 0.21, -0.08);
+      const muzzle = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.075, 0.04), glowMat);
+      muzzle.position.set(0, 0.21, -0.43);
+      group.add(grip, receiver, barrel, core, muzzle);
       return group;
     }
 

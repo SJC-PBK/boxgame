@@ -5,7 +5,7 @@ import { getSurfaceHeight, getBiomeAt, SEA_LEVEL } from '../shared/terrainGen.js
 
 const SMELT_INPUTS = new Set(['raw_iron', 'raw_gold', 'sand', 'cobble', 'raw_meat']);
 const FUEL_ITEMS = new Set(['coal', 'wood', 'planks', 'stick']);
-const TOOL_ORDER = ['pickaxe', 'axe', 'shovel', 'hoe', 'sword'];
+const TOOL_ORDER = ['pickaxe', 'axe', 'shovel', 'hoe', 'sword', 'bow', 'gun'];
 
 export class GameUI {
   constructor(callbacks) {
@@ -1057,7 +1057,7 @@ export class GameUI {
         keyLabel: 'Q'
       });
       qEl.classList.add('tool-q-slot');
-      qEl.title = 'Q키: 도구 꺼내기 / 순환 (곡괭이→도끼→삽→괭이)';
+      qEl.title = 'Q키: 도구·무기 꺼내기 / 순환 (곡괭이→도끼→삽→괭이→칼→활→총)';
       qEl.addEventListener('click', () => this.pressToolSwitchQ());
       container.appendChild(qEl);
     }
@@ -1130,7 +1130,7 @@ export class GameUI {
     const toolsGrid = document.getElementById('bag-tools-grid');
     if (toolsGrid) {
       toolsGrid.innerHTML = '';
-      const activeTypes = TOOL_ORDER.filter(t => t !== 'sword' || this.tools?.sword);
+      const activeTypes = TOOL_ORDER.filter(t => (t !== 'sword' || this.tools?.sword) && (t !== 'bow' || this.tools?.bow) && (t !== 'gun' || this.tools?.gun));
       toolsGrid.style.gridTemplateColumns = `repeat(${activeTypes.length}, 48px)`;
       for (const t of activeTypes) {
         const found = this.findBestToolSlot(t);
@@ -1260,6 +1260,7 @@ export class GameUI {
       ],
       특수: [
         ...(this.isAdmin ? ['protect_beacon', 'stealth_beacon', 'npc_beacon', 'warp_beacon'] : []),
+        'arrow_basic', 'arrow_iron', 'arrow_gold', 'arrow_diamond',
         'seaweed', 'coral_pink', 'coral_blue',
         'tnt', 'flatten_bomb', 'fill_bomb', 'water_bomb', 'fuse', 'detonator',
         'portal', 'jumppad', 'sapling', 'wheat_seeds'

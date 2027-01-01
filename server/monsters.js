@@ -340,10 +340,11 @@ export class NightMonsterManager {
     return { changed: this.monsters.size > 0, weedChanges, attacks };
   }
 
-  hit(id, attackerX, attackerZ) {
+  hit(id, attackerX, attackerZ, damage = 1) {
     const m = this.monsters.get(id);
     if (!m) return null;
-    m.hp -= 1;
+    const dmg = Math.max(1, Number(damage) || 1);
+    m.hp -= dmg;
     m.hitAt = Date.now();
 
     // Cute knockback away from attacker

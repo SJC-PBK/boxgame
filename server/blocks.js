@@ -238,7 +238,28 @@ export const ITEMS = {
   wood_hoe:  { id: 'wood_hoe',  name: '나무 괭이', kind: 'tool', toolType: 'hoe', tier: 1, speed: 2.0, color: '#a16207', stackable: 1, category: '도구' },
   stone_hoe: { id: 'stone_hoe', name: '돌 괭이',   kind: 'tool', toolType: 'hoe', tier: 2, speed: 3.5, color: '#94a3b8', stackable: 1, category: '도구' },
   iron_hoe:  { id: 'iron_hoe',  name: '철 괭이',   kind: 'tool', toolType: 'hoe', tier: 3, speed: 5.5, color: '#e2e8f0', stackable: 1, category: '도구' },
-  sabo_sword:{ id: 'sabo_sword',name: '⚔️ 사보검',  kind: 'tool', toolType: 'sword', tier: 99, speed: 999, color: '#f43f5e', stackable: 1, category: '관리자' },
+
+  // Melee Weapons: Swords (나무 칼 → 돌 칼 → 철 칼 → 다이아 칼, 관리자/VIP 사보검)
+  wood_sword:    { id: 'wood_sword',    name: '🗡️ 나무 칼',     kind: 'tool', toolType: 'sword', tier: 1, speed: 2.2, damage: 2, color: '#a16207', stackable: 1, category: '도구' },
+  stone_sword:   { id: 'stone_sword',   name: '🗡️ 돌 칼',       kind: 'tool', toolType: 'sword', tier: 2, speed: 3.2, damage: 3, color: '#94a3b8', stackable: 1, category: '도구' },
+  iron_sword:    { id: 'iron_sword',    name: '🗡️ 철 칼',       kind: 'tool', toolType: 'sword', tier: 3, speed: 4.5, damage: 4, color: '#e2e8f0', stackable: 1, category: '도구' },
+  diamond_sword: { id: 'diamond_sword', name: '💎 다이아 칼',   kind: 'tool', toolType: 'sword', tier: 4, speed: 6.0, damage: 5, color: '#22d3ee', stackable: 1, category: '도구' },
+  sabo_sword:    { id: 'sabo_sword',    name: '⚔️ 사보검',      kind: 'tool', toolType: 'sword', tier: 99, speed: 999, damage: 99, color: '#f43f5e', stackable: 1, category: '관리자' },
+
+  // Ranged Weapons: Bows (사정거리 ~5~6.5블록, 등급이 높을수록 연사 속도 & 추가 데미지 상향!)
+  wood_bow:    { id: 'wood_bow',    name: '🏹 나무 활',   kind: 'tool', toolType: 'bow', tier: 1, range: 5.5, cooldownMs: 1100, damageBonus: 0, color: '#a16207', stackable: 1, category: '도구' },
+  stone_bow:   { id: 'stone_bow',   name: '🏹 돌 활',     kind: 'tool', toolType: 'bow', tier: 2, range: 5.8, cooldownMs: 850,  damageBonus: 1, color: '#94a3b8', stackable: 1, category: '도구' },
+  iron_bow:    { id: 'iron_bow',    name: '🏹 철 활',     kind: 'tool', toolType: 'bow', tier: 3, range: 6.2, cooldownMs: 620,  damageBonus: 2, color: '#e2e8f0', stackable: 1, category: '도구' },
+  diamond_bow: { id: 'diamond_bow', name: '🏹 다이아 활', kind: 'tool', toolType: 'bow', tier: 4, range: 6.8, cooldownMs: 400,  damageBonus: 3, color: '#22d3ee', stackable: 1, category: '도구' },
+
+  // Arrow Tiers (기본 화살 = 막대기 + 양털!)
+  arrow_basic:   { id: 'arrow_basic',   name: '➶ 기본 화살',   kind: 'ammo', tier: 1, damage: 1, color: '#d6d3d1', stackable: 64, category: '도구' },
+  arrow_iron:    { id: 'arrow_iron',    name: '➶ 철 화살',     kind: 'ammo', tier: 2, damage: 2, color: '#cbd5e1', stackable: 64, category: '도구' },
+  arrow_gold:    { id: 'arrow_gold',    name: '➶ 황금 화살',   kind: 'ammo', tier: 3, damage: 3, color: '#facc15', stackable: 64, category: '도구' },
+  arrow_diamond: { id: 'arrow_diamond', name: '➶ 다이아 화살', kind: 'ammo', tier: 4, damage: 5, color: '#22d3ee', stackable: 64, category: '도구' },
+
+  // Admin-Only Ranged Weapon: Gun (사보검처럼 관리자 전용!)
+  admin_gun: { id: 'admin_gun', name: '🔫 관리자 총', kind: 'tool', toolType: 'gun', tier: 99, range: 28, cooldownMs: 180, damage: 10, color: '#38bdf8', stackable: 1, category: '관리자' },
 
   // Job Village: Barista Ingredients
   cup:           { id: 'cup',           name: '빈 컵',        kind: 'item', stackable: 16, category: '카페재료' },
@@ -391,7 +412,25 @@ export const RECIPES = [
   // Diamond tools
   { id: 'r-dpick',   category: '도구', out: { item: 'diamond_pickaxe', count: 1 }, in: [{ item: 'diamond_gem', count: 3 }, { item: 'stick', count: 2 }] },
   { id: 'r-daxe',    category: '도구', out: { item: 'diamond_axe', count: 1 },     in: [{ item: 'diamond_gem', count: 3 }, { item: 'stick', count: 2 }] },
-  { id: 'r-dshovel', category: '도구', out: { item: 'diamond_shovel', count: 1 },  in: [{ item: 'diamond_gem', count: 1 }, { item: 'stick', count: 2 }] }
+  { id: 'r-dshovel', category: '도구', out: { item: 'diamond_shovel', count: 1 },  in: [{ item: 'diamond_gem', count: 1 }, { item: 'stick', count: 2 }] },
+
+  // Weapons: Swords (나무 → 돌 → 철 → 다이아)
+  { id: 'r-wsword',  category: '도구', out: { item: 'wood_sword', count: 1 },    in: [{ item: 'planks', count: 2 }, { item: 'stick', count: 1 }] },
+  { id: 'r-ssword',  category: '도구', out: { item: 'stone_sword', count: 1 },   in: [{ item: 'cobble', count: 2 }, { item: 'stick', count: 1 }] },
+  { id: 'r-isword',  category: '도구', out: { item: 'iron_sword', count: 1 },    in: [{ item: 'iron_ingot', count: 2 }, { item: 'stick', count: 1 }] },
+  { id: 'r-dsword',  category: '도구', out: { item: 'diamond_sword', count: 1 }, in: [{ item: 'diamond_gem', count: 2 }, { item: 'stick', count: 1 }] },
+
+  // Weapons: Bows (나무 → 돌 → 철 → 다이아)
+  { id: 'r-wbow',    category: '도구', out: { item: 'wood_bow', count: 1 },      in: [{ item: 'stick', count: 3 }, { item: 'wool_white', count: 1 }] },
+  { id: 'r-sbow',    category: '도구', out: { item: 'stone_bow', count: 1 },     in: [{ item: 'cobble', count: 2 }, { item: 'stick', count: 3 }, { item: 'wool_white', count: 1 }] },
+  { id: 'r-ibow',    category: '도구', out: { item: 'iron_bow', count: 1 },      in: [{ item: 'iron_ingot', count: 2 }, { item: 'stick', count: 3 }, { item: 'wool_white', count: 1 }] },
+  { id: 'r-dbow',    category: '도구', out: { item: 'diamond_bow', count: 1 },   in: [{ item: 'diamond_gem', count: 2 }, { item: 'stick', count: 3 }, { item: 'wool_white', count: 1 }] },
+
+  // Arrows (기본 화살 = 막대기 + 양털!)
+  { id: 'r-arr1',    category: '도구', out: { item: 'arrow_basic', count: 8 },   in: [{ item: 'stick', count: 1 }, { item: 'wool_white', count: 1 }] },
+  { id: 'r-arr2',    category: '도구', out: { item: 'arrow_iron', count: 8 },    in: [{ item: 'iron_ingot', count: 1 }, { item: 'stick', count: 1 }, { item: 'wool_white', count: 1 }] },
+  { id: 'r-arr3',    category: '도구', out: { item: 'arrow_gold', count: 8 },    in: [{ item: 'gold_ingot', count: 1 }, { item: 'stick', count: 1 }, { item: 'wool_white', count: 1 }] },
+  { id: 'r-arr4',    category: '도구', out: { item: 'arrow_diamond', count: 8 }, in: [{ item: 'diamond_gem', count: 1 }, { item: 'stick', count: 1 }, { item: 'wool_white', count: 1 }] }
 ];
 
 export function createStarterTools() {
@@ -399,7 +438,9 @@ export function createStarterTools() {
     pickaxe: 'wood_pickaxe',
     axe:     'wood_axe',
     shovel:  'wood_shovel',
-    hoe:     'wood_hoe'
+    hoe:     'wood_hoe',
+    sword:   'wood_sword',
+    bow:     'wood_bow'
   };
 }
 
