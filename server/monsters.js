@@ -39,6 +39,35 @@ export class NightMonsterManager {
     this.respawnCooldowns = new Map();
   }
 
+  _hasOpenSky(x, y, z) {
+    const topY = Math.min(WORLD_BOUNDS.maxY, y + 18);
+    for (let cy = y + 1; cy <= topY; cy++) {
+      const b = this.store.getBlock(x, cy, z);
+      if (b && BLOCKS[b]?.solid) return false;
+    }
+    return true;
+  }
+
+  _isNearBuilding(x, y, z) {
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dz = -1; dz <= 1; dz++) {
+        for (let dy = 0; dy <= 1; dy++) {
+          const b = this.store.getBlock(x + dx, y + dy, z + dz);
+          if (!b) continue;
+          if (
+            b.startsWith('door_') || b.startsWith('stairs_') || b.startsWith('slab_') ||
+            b.startsWith('wool_') || b.startsWith('furn_') || b.startsWith('rail_') ||
+            b.startsWith('psd_') || b.startsWith('subway_') || b.startsWith('escalator_') ||
+            b === 'planks' || b === 'brick' || b === 'glass' || b === 'chest' || b === 'bed'
+          ) {
+            return true;
+          }
+        }
+      }
+    }
+    return false;
+  }
+
   _findSurfaceNear(x, z, refY = 37) {
     const minY = Math.max(WORLD_BOUNDS.minY + 1, Math.floor(refY) - 8);
     const maxY = Math.min(WORLD_BOUNDS.maxY - 2, Math.floor(refY) + 8);
@@ -49,7 +78,8 @@ export class NightMonsterManager {
       if (!below || !BLOCKS[below]?.solid || below === 'water') continue;
       const at = this.store.getBlock(x, y, z);
       const above = this.store.getBlock(x, y + 1, z);
-      if ((at && BLOCKS[at]?.solid) || (above && BLOCKS[above]?.solid)) continue;
+      if ((at && (BLOCKS[at]?.solid || at.startsWith('door_') || at.startsWith('subway_gate_') || at.startsWith('psd_'))) ||
+          (above && (BLOCKS[above]?.solid || above.startsWith('door_') || above.startsWith('psd_')))) continue;
       const diff = Math.abs(y - refY);
       if (diff < bestDiff) {
         bestDiff = diff;
@@ -71,6 +101,9 @@ export class NightMonsterManager {
       if (bx < WORLD_BOUNDS.minX + 4 || bx > WORLD_BOUNDS.maxX - 4 || bz < WORLD_BOUNDS.minZ + 4 || bz > WORLD_BOUNDS.maxZ - 4) continue;
       const sy = this._findSurfaceNear(bx, bz, py);
       if (sy === null) continue;
+      const below = this.store.getBlock(bx, sy - 1, bz);
+      if (below !== 'grass' && below !== 'dirt' && below !== 'sand') continue;
+      if (!this._hasOpenSky(bx, sy, bz)) continue;
 
       const id = `m${this.nextId++}`;
       const design = makeRandomDesign(role);
@@ -228,7 +261,7 @@ export class NightMonsterManager {
           }
         }
 
-        // Plant a weed block every 7..11s on an empty walkable surface (never inside protected regions/subway)
+        // Plant a weed block every 7..11s ONLY on outdoor natural grass/dirt away from buildings & doors!
         m.weedTimer -= dt;
         if (m.weedTimer <= 0) {
           m.weedTimer = 7 + Math.random() * 4;
@@ -242,7 +275,11 @@ export class NightMonsterManager {
             !isInsideSubwayProtection(wx, wy, wz)
           ) {
             const below = this.store.getBlock(wx, wy - 1, wz);
-            if (below && BLOCKS[below]?.solid && below !== 'water' && below !== 'glass') {
+            if (
+              (below === 'grass' || below === 'dirt') &&
+              this._hasOpenSky(wx, wy, wz) &&
+              !this._isNearBuilding(wx, wy, wz)
+            ) {
               this.store.setBlock(wx, wy, wz, 'weed', 'Monster');
               weedChanges.push({ x: wx, y: wy, z: wz, block: 'weed' });
             }
