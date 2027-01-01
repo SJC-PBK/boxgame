@@ -1414,7 +1414,7 @@ wss.on('connection', (ws) => {
         animals: isStaticZone ? [] : animals.serializeAll(),
         monsters: worldMode === 'sandbox' ? nightMonsters.serializeAll() : [],
         eventState: worldMode === 'sandbox' ? eventsMgr.serializeWorldState() : null,
-        eventStats: eventsMgr.serializePlayerStats(nickname),
+        eventStats: eventsMgr.serializePlayerStats(player.nickname),
         signs: worldMode === 'job' ? jobWorld.signs : (worldMode === 'center' ? centerWorld.signs : store.signs),
         portals: isStaticZone ? {} : store.portals,
         beacons: isStaticZone ? {} : store.beacons,
