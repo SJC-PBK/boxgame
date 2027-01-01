@@ -1,6 +1,16 @@
 // Curated chronological update timeline shown to Admins in Boxworld
 export const UPDATE_TIMELINE = [
   {
+    date: '2027-01-01',
+    tag: '몬스터',
+    title: '밤 전용 랜덤 디자인 귀여운 몬스터 출현',
+    items: [
+      '밤이 되면 접속자 1명당 반경 주변에 귀여운 몬스터 2마리 출현 (1마리: 잡초 심기 방해 / 1마리: 느릿느릿 다가가 5초마다 1 데미지 공격)',
+      '매 출현마다 체형·색상·눈·머리장식(뿔·귀·더듬이·왕관·새싹·리본) 랜덤 디자인 생성',
+      '플레이어가 5번 공격하면 몬스터가 사라지며, 낮이 되면 자동 퇴장'
+    ]
+  },
+  {
     date: '2026-12-28',
     tag: '최적화·UI',
     title: 'LED 플레이/휴식 게이지 타이머 · 관리자 타임라인 · 저사양 최적화',

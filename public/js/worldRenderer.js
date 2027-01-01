@@ -93,6 +93,7 @@ export class WorldRenderer {
 
     this.crossNums = new Set([
       this.idToNum['sapling'],
+      this.idToNum['weed'],
       this.idToNum['wheat_1'],
       this.idToNum['wheat_2'],
       this.idToNum['wheat_3'],

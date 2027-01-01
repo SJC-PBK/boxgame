@@ -12,6 +12,7 @@ import {
 } from './blocks.js';
 import { WorldStore } from './worldStore.js';
 import { AnimalManager } from './animals.js';
+import { NightMonsterManager } from './monsters.js';
 import { TrainManager, isRailBlock } from './trains.js';
 import { createJobVillageWorld } from './jobWorld.js';
 import { createCenterWorld } from './centerWorld.js';
@@ -58,6 +59,7 @@ const DATA_DIR = path.resolve(ROOT_DIR, process.env.DATA_DIR || './data');
 
 const store = new WorldStore(DATA_DIR);
 const animals = new AnimalManager(store);
+const nightMonsters = new NightMonsterManager(store);
 const trains = new TrainManager(store, DATA_DIR);
 const jobWorld = createJobVillageWorld();
 let centerWorld = createCenterWorld();
@@ -1220,10 +1222,29 @@ function scheduleCropGrowth(x, y, z, stage) {
 // World simulation loops (animals only in sandbox, furnaces, day/night clock)
 setInterval(() => {
   let hasSandbox = false;
-  for (const p of players.values()) if (p.world === 'sandbox') { hasSandbox = true; break; }
-  if (!hasSandbox) return;
+  const sandboxPlayers = [];
+  for (const p of players.values()) if (p.world === 'sandbox') sandboxPlayers.push(p);
+  if (sandboxPlayers.length === 0) {
+    if (nightMonsters.clearAll()) broadcast({ type: 'monsters_update', monsters: [] }, null, 'sandbox');
+    return;
+  }
   animals.tick(0.25);
   broadcast({ type: 'animals_update', animals: animals.serializeAll() }, null, 'sandbox');
+
+  const isNightNow = worldTime >= 0.48 || worldTime < 0.06;
+  const mTick = nightMonsters.tick(0.25, isNightNow, sandboxPlayers);
+  if (mTick.weedChanges.length > 0) {
+    broadcast({ type: 'blocks_batch', changes: mTick.weedChanges, by: 'Monster' }, null, 'sandbox');
+  }
+  for (const atk of mTick.attacks) {
+    const p = atk.player;
+    p.hp = Math.max(1, (p.hp ?? 20) - atk.damage);
+    send(p.ws, { type: 'vitals_update', hp: p.hp, hunger: p.hunger ?? 20 });
+    send(p.ws, { type: 'monster_attack', name: atk.monster.name, damage: atk.damage, hp: p.hp });
+  }
+  if (mTick.changed) {
+    broadcast({ type: 'monsters_update', monsters: nightMonsters.serializeAll() }, null, 'sandbox');
+  }
 }, 250);
 
 let _timeSyncTick = 0;
@@ -1343,6 +1364,7 @@ wss.on('connection', (ws) => {
         worldTime,
         worldWeather,
         animals: isStaticZone ? [] : animals.serializeAll(),
+        monsters: worldMode === 'sandbox' ? nightMonsters.serializeAll() : [],
         signs: worldMode === 'job' ? jobWorld.signs : (worldMode === 'center' ? centerWorld.signs : store.signs),
         portals: isStaticZone ? {} : store.portals,
         beacons: isStaticZone ? {} : store.beacons,
@@ -3324,6 +3346,19 @@ wss.on('connection', (ws) => {
           send(ws, { type: 'toast', level: res.item ? 'success' : 'info', text: res.message });
         }
         broadcast({ type: 'animals_update', animals: animals.serializeAll() });
+        break;
+      }
+
+      case 'monster_hit': {
+        if (player.world !== 'sandbox') return;
+        const res = nightMonsters.hit(String(msg.id || ''), player.x, player.z);
+        if (!res) return;
+        if (res.killed) {
+          send(ws, { type: 'toast', level: 'success', text: `✨ ${res.name}을(를) 물리쳤습니다!` });
+        } else {
+          send(ws, { type: 'toast', level: 'info', text: `💥 ${res.name} 공격! (남은 체력 ${res.hp}/${res.maxHp})` });
+        }
+        broadcast({ type: 'monsters_update', monsters: nightMonsters.serializeAll() }, null, 'sandbox');
         break;
       }
 

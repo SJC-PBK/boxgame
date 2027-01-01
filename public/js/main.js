@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three/three.module.min.js';
-import { TextureLibrary } from './textures.js?v=20261205e';
-import { WorldRenderer } from './worldRenderer.js?v=20261205m';
+import { TextureLibrary } from './textures.js?v=20270101a';
+import { WorldRenderer } from './worldRenderer.js?v=20270101a';
 import { RemotePlayers, createAvatarRig, applySkinToRig, setRigHeldItem } from './players.js?v=20261205h';
 import { FirstPersonHand } from './heldItem.js?v=20261205h';
 import { BlueprintProjector } from './blueprint.js';
@@ -8,6 +8,7 @@ import { RegionVisualizer } from './regions.js';
 import { SkySystem } from './sky.js?v=20261228a';
 import { SoundEngine } from './sound.js?v=20261205a';
 import { AnimalRenderer } from './animals.js';
+import { MonsterRenderer } from './monsters.js?v=20270101a';
 import { WorldExtras } from './worldExtras.js?v=20261228b';
 import { TouchControls } from './touchControls.js?v=20261128b';
 import { GameUI } from './ui.js?v=20261228a';
@@ -90,6 +91,7 @@ let cameraShake = 0;
 const sky = new SkySystem(scene, hemiLight, dirLight);
 const sound = new SoundEngine();
 const animalRenderer = new AnimalRenderer(scene);
+const monsterRenderer = new MonsterRenderer(scene);
 const worldExtras = new WorldExtras(scene);
 
 window.addEventListener('resize', () => {
@@ -698,6 +700,13 @@ const touchControls = new TouchControls(canvas, {
       send({ type: 'train_remove', trainId: trainHitL.trainId });
       return;
     }
+    const monsterHit = monsterRenderer.raycast(eyePos, lookDir, 5.0);
+    if (monsterHit) {
+      fpHand?.triggerSwing();
+      sound.playHit('dirt');
+      send({ type: 'monster_hit', id: monsterHit.id });
+      return;
+    }
     const animalHit = animalRenderer.raycast(eyePos, lookDir, 4.8);
     if (animalHit) {
       fpHand?.triggerSwing();
@@ -922,6 +931,7 @@ function resetToLogin() {
   document.getElementById('fire-drill-banner')?.classList.add('hidden');
   remotePlayers.clear();
   animalRenderer.clear();
+  monsterRenderer.clear();
   worldExtras.syncRemoteLinks([]);
   if (selfRig) { scene.remove(selfRig.group); selfRig = null; }
   if (fpHand) { camera.remove(fpHand.root); fpHand = null; }
@@ -1215,6 +1225,7 @@ function handleServerMessage(msg) {
       }
 
       animalRenderer.syncAll(msg.animals);
+      monsterRenderer.syncAll(msg.monsters || []);
 
       ui.init(catalog, msg.recipes, textures, selfPlayer);
       ui.setServerConfig(msg.serverConfig);
@@ -1488,6 +1499,16 @@ function handleServerMessage(msg) {
 
     case 'animals_update':
       animalRenderer.syncAll(msg.animals);
+      break;
+
+    case 'monsters_update':
+      monsterRenderer.syncAll(msg.monsters || []);
+      break;
+
+    case 'monster_attack':
+      cameraShake = Math.max(cameraShake, 0.22);
+      sound.playHit('stone');
+      ui.toast(`👾 ${msg.name || '몬스터'}에게 공격당했습니다! (-${msg.damage || 1} HP · 남은 체력 ${msg.hp}/20)`, 'warn');
       break;
 
     case 'trains_update':
@@ -2024,6 +2045,13 @@ canvas.addEventListener('mousedown', (e) => {
       send({ type: 'train_remove', trainId: trainHitL.trainId });
       return;
     }
+    const monsterHit = monsterRenderer.raycast(eyePos, lookDir, 5.0);
+    if (monsterHit) {
+      fpHand?.triggerSwing();
+      sound.playHit('dirt');
+      send({ type: 'monster_hit', id: monsterHit.id });
+      return;
+    }
     const animalHit = animalRenderer.raycast(eyePos, lookDir, 4.8);
     if (animalHit) {
       fpHand?.triggerSwing();
@@ -2252,7 +2280,14 @@ window.addEventListener('keydown', (e) => {
         send({ type: 'train_remove', trainId: trainHitL.trainId });
         return;
       }
-      const animalHit = animalRenderer.raycast(eyePos, lookDir, 4.8);
+      const monsterHit = monsterRenderer.raycast(eyePos, lookDir, 5.0);
+    if (monsterHit) {
+      fpHand?.triggerSwing();
+      sound.playHit('dirt');
+      send({ type: 'monster_hit', id: monsterHit.id });
+      return;
+    }
+    const animalHit = animalRenderer.raycast(eyePos, lookDir, 4.8);
       if (animalHit) {
         fpHand?.triggerSwing();
         sound.playAnimal(animalHit.type, animalHit.point);
@@ -2707,6 +2742,7 @@ function animate(now) {
     const isMoving = updatePhysics(dt);
     remotePlayers.update(dt);
     animalRenderer.update(dt);
+    monsterRenderer.update(dt, camera.position);
     // Update Real Moving Elevator / Helicopter HUD (cached DOM + dirty-checked for zero per-frame DOM thrashing!)
     if (_elElevHud) {
       const showElev = (currentWorldMode === 'center' || currentWorldMode === 'sandbox') && (worldExtras.isInsideElevator(playerPos) || worldExtras.isNearElevator(playerPos));

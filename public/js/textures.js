@@ -155,6 +155,23 @@ function drawBlockFace(blockId, face) {
         ctx.fillRect(9, 5, 2, 2);
         break;
       }
+      case 'weed': {
+        // Playful green wild weed tuft (easy to spot & clear!)
+        ctx.fillStyle = '#15803d';
+        ctx.fillRect(3, 10, 2, 6);
+        ctx.fillRect(7, 7, 2, 9);
+        ctx.fillRect(11, 9, 2, 7);
+        ctx.fillStyle = '#22c55e';
+        ctx.fillRect(2, 8, 2, 4);
+        ctx.fillRect(5, 11, 2, 5);
+        ctx.fillRect(9, 10, 2, 6);
+        ctx.fillRect(12, 7, 2, 4);
+        ctx.fillStyle = '#86efac';
+        ctx.fillRect(7, 5, 2, 3);
+        ctx.fillRect(4, 9, 1, 2);
+        ctx.fillRect(11, 7, 1, 2);
+        break;
+      }
       case 'brick': {
         ctx.fillStyle = '#c8c2b8';
         ctx.fillRect(0, 0, 16, 16);
@@ -1892,7 +1909,7 @@ export class TextureLibrary {
           }, 32);
           this.icons[def.id] = ic.toDataURL();
           this.itemTextures[def.id] = toTexture(ic);
-        } else if (def.id === 'redstone_wire' || def.id === 'fuse' || def.id === 'sapling') {
+        } else if (def.id === 'redstone_wire' || def.id === 'fuse' || def.id === 'sapling' || def.id === 'weed') {
           const ic = makeCanvas((ctx) => {
             ctx.imageSmoothingEnabled = false;
             ctx.drawImage(sideC, 0, 0, 32, 32);
@@ -1904,7 +1921,7 @@ export class TextureLibrary {
         }
 
         const isTransparent = !!def.transparent;
-        const isCross = def.id === 'sapling' || def.id.startsWith('wheat_') || def.id === 'ladder' || def.id === 'sign' || def.id === 'fuse' || def.id === 'redstone_wire';
+        const isCross = def.id === 'sapling' || def.id === 'weed' || def.id.startsWith('wheat_') || def.id === 'ladder' || def.id === 'sign' || def.id === 'fuse' || def.id === 'redstone_wire';
         const isDoor = def.id.startsWith('door_');
         const isStair = def.id.startsWith('stairs_');
         const opts = {
