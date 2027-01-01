@@ -127,23 +127,24 @@ const SANDBOX_CENTER_PYLON = getSandboxCenterPylon(store);
 
 // Auto-stamp Happiness Plus Center clone (-75, 34, 94) and 5F Semi-Basement Villa (-78, 36, -45) into Sandbox once
 // Bump version marker when layout changes so live server re-stamps automatically on restart!
+// yaw: 0=North(-Z), Math.PI=South(+Z), Math.PI/2=West(-X), -Math.PI/2=East(+X)
 const DEFAULT_WARP_BEACONS = [
-  { x: 0,   y: 37, z: 0,   name: '🏛️ 중앙 광장' },
-  { x: 57,  y: 37, z: 23,  name: '🏢 우진셀레스빌' },
-  { x: -50, y: 37, z: -48, name: '🏠 삼성시티빌' },
-  { x: -50, y: 35, z: 94,  name: '🏫 행복플러스센터' },
-  { x: -78, y: 36, z: 66,  name: '💼 직업체험마을' },
-  { x: 110, y: 37, z: -61, name: '🚇 1역 초원중앙역' },
-  { x: 195, y: 37, z: -61, name: '🚇 2역 설원파크역' },
-  { x: 121, y: 39, z: 115, name: '🚓 행복경찰서' },
-  { x: 188, y: 39, z: 115, name: '🚒 행복소방서' },
-  { x: 0,   y: 37, z: 138, name: '🗼 롯데월드타워' },
-  { x: -150,y: 37, z: 136, name: '🏟️ 서울월드컵경기장' },
-  { x: -140,y: 37, z: -64, name: '🏯 경복궁 광화문' },
-  { x: 0,   y: 37, z: -94, name: '🗼 N서울타워' }
+  { x: 0,    y: 37, z: 0,    yaw: 0,           name: '🏛️ 중앙 광장' },
+  { x: 58,   y: 37, z: 26,   yaw: Math.PI,     name: '🏢 우진셀레스빌' },
+  { x: -50,  y: 37, z: -48,  yaw: Math.PI / 2, name: '🏠 삼성시티빌' },
+  { x: -46,  y: 35, z: 94,   yaw: Math.PI / 2, name: '🏫 행복플러스센터' },
+  { x: -78,  y: 36, z: 66,   yaw: 0,           name: '💼 직업체험마을' },
+  { x: 110,  y: 37, z: -61,  yaw: 0,           name: '🚇 1역 초원중앙역' },
+  { x: 195,  y: 37, z: -61,  yaw: 0,           name: '🚇 2역 설원파크역' },
+  { x: 121,  y: 39, z: 115,  yaw: 0,           name: '🚓 행복경찰서' },
+  { x: 188,  y: 39, z: 115,  yaw: 0,           name: '🚒 행복소방서' },
+  { x: 0,    y: 37, z: 138,  yaw: Math.PI,     name: '🗼 롯데월드타워' },
+  { x: -150, y: 37, z: 138,  yaw: Math.PI,     name: '🏟️ 서울월드컵경기장' },
+  { x: -140, y: 37, z: -68,  yaw: 0,           name: '🏯 경복궁 광화문' },
+  { x: 0,    y: 37, z: -94,  yaw: 0,           name: '🗼 N서울타워' }
 ];
 
-const SANDBOX_BUILD_VERSION = 'v17-seoul-landmarks-l9';
+const SANDBOX_BUILD_VERSION = 'v18-warp-beacons-safe';
 if (store.config.sandboxBuildVersion !== SANDBOX_BUILD_VERSION) {
   const prevVer = store.config.sandboxBuildVersion;
   if (!prevVer) {
@@ -153,46 +154,68 @@ if (store.config.sandboxBuildVersion !== SANDBOX_BUILD_VERSION) {
     console.log(`[SandboxBuilds] Stamped 5F Semi-Basement Villa: ${resV.placed} blocks.`);
     stampSampleTrainLoop(store, trains);
   }
-  if (!['v6-celesville-mirror-elev', 'v7-seoul-subway-2stations', 'v8-police-fire-helipads', 'v9-subway-fix-warp-beacons', 'v10-emergency-stairs-jail', 'v11-fire-stairs-open', 'v12-celesville-elev-58-37-48', 'v13-fix-cityville-beacon', 'v14-celesville-exterior-align', 'v15-center-reset-jobvillage', 'v16-ocean-flora'].includes(prevVer)) {
+  if (!['v6-celesville-mirror-elev', 'v7-seoul-subway-2stations', 'v8-police-fire-helipads', 'v9-subway-fix-warp-beacons', 'v10-emergency-stairs-jail', 'v11-fire-stairs-open', 'v12-celesville-elev-58-37-48', 'v13-fix-cityville-beacon', 'v14-celesville-exterior-align', 'v15-center-reset-jobvillage', 'v16-ocean-flora', 'v17-seoul-landmarks-l9'].includes(prevVer)) {
     const resApt = stampCelesvilleIntoSandbox(store, SANDBOX_CELESVILLE_ORIGIN);
     console.log(`[SandboxBuilds] Stamped 10F Woojin Celesville Apt at (${SANDBOX_CELESVILLE_ORIGIN.x}, ${SANDBOX_CELESVILLE_ORIGIN.y}, ${SANDBOX_CELESVILLE_ORIGIN.z}): ${resApt.placed} blocks.`);
   }
-  if (!['v9-subway-fix-warp-beacons', 'v10-emergency-stairs-jail', 'v11-fire-stairs-open', 'v12-celesville-elev-58-37-48', 'v13-fix-cityville-beacon', 'v14-celesville-exterior-align', 'v15-center-reset-jobvillage', 'v16-ocean-flora'].includes(prevVer)) {
+  if (!['v9-subway-fix-warp-beacons', 'v10-emergency-stairs-jail', 'v11-fire-stairs-open', 'v12-celesville-elev-58-37-48', 'v13-fix-cityville-beacon', 'v14-celesville-exterior-align', 'v15-center-reset-jobvillage', 'v16-ocean-flora', 'v17-seoul-landmarks-l9'].includes(prevVer)) {
     const subCount = stampSubwaySystem(store);
     console.log(`[SubwaySystem] Re-stamped 2 underground Seoul Metro stations (entrance pit fixed): ${subCount} blocks.`);
   }
-  if (!['v10-emergency-stairs-jail', 'v11-fire-stairs-open', 'v12-celesville-elev-58-37-48', 'v13-fix-cityville-beacon', 'v14-celesville-exterior-align', 'v15-center-reset-jobvillage', 'v16-ocean-flora'].includes(prevVer)) {
+  if (!['v10-emergency-stairs-jail', 'v11-fire-stairs-open', 'v12-celesville-elev-58-37-48', 'v13-fix-cityville-beacon', 'v14-celesville-exterior-align', 'v15-center-reset-jobvillage', 'v16-ocean-flora', 'v17-seoul-landmarks-l9'].includes(prevVer)) {
     const emgCount = stampEmergencyBuildings(store);
     console.log(`[EmergencyBuildings] Stamped Police & Fire Stations: ${emgCount} blocks.`);
   }
-  if (!['v12-celesville-elev-58-37-48', 'v13-fix-cityville-beacon', 'v14-celesville-exterior-align', 'v15-center-reset-jobvillage', 'v16-ocean-flora'].includes(prevVer)) {
+  if (!['v12-celesville-elev-58-37-48', 'v13-fix-cityville-beacon', 'v14-celesville-exterior-align', 'v15-center-reset-jobvillage', 'v16-ocean-flora', 'v17-seoul-landmarks-l9'].includes(prevVer)) {
     const celUpdated = applyCelesvilleElevatorAnd3FUpdate(store);
     console.log(`[CelesvilleUpdate] Moved elevator to (58,37,48) & rotated 3F (Left=301호, Right=302호): ${celUpdated} blocks.`);
   }
-  if (!['v14-celesville-exterior-align', 'v15-center-reset-jobvillage', 'v16-ocean-flora'].includes(prevVer)) {
+  if (!['v14-celesville-exterior-align', 'v15-center-reset-jobvillage', 'v16-ocean-flora', 'v17-seoul-landmarks-l9'].includes(prevVer)) {
     const extCount = alignCelesvilleExteriorTo3F(store);
     console.log(`[CelesvilleExterior] Aligned 4F..10F & Rooftop to 3F footprint (1F..3F untouched): ${extCount} blocks.`);
   }
-  if (prevVer && !['v15-center-reset-jobvillage', 'v16-ocean-flora'].includes(prevVer)) {
+  if (prevVer && !['v15-center-reset-jobvillage', 'v16-ocean-flora', 'v17-seoul-landmarks-l9'].includes(prevVer)) {
     const resC = stampCenterIntoSandbox(store, SANDBOX_CENTER_ORIGIN);
     console.log(`[SandboxBuilds] Reset Happiness Plus Center (${resC.sourceLabel}, 180° rotated): ${resC.placed} blocks.`);
     const resJob = stampJobVillageIntoSandbox(store, SANDBOX_JOB_VILLAGE_ORIGIN);
     console.log(`[SandboxBuilds] Stamped Job Village beside Happiness Plus Center at (${SANDBOX_JOB_VILLAGE_ORIGIN.x}, ${SANDBOX_JOB_VILLAGE_ORIGIN.y}, ${SANDBOX_JOB_VILLAGE_ORIGIN.z}): ${resJob.placed} blocks.`);
   }
-  if (prevVer !== 'v16-ocean-flora') {
+  if (!['v16-ocean-flora', 'v17-seoul-landmarks-l9'].includes(prevVer)) {
     const resFlora = stampOceanFloraIntoSandbox(store);
     console.log(`[OceanFlora] Stamped sparse underwater seaweed & coral: ${resFlora.placed} blocks.`);
   }
-  // v17: Stamp 4 Seoul Landmarks (Lotte Tower, World Cup Stadium, Gwanghwamun, N Seoul Tower) + Line 9 Circular Subway!
-  const resSeoul = stampSeoulLandmarks(store);
-  console.log(`[SeoulLandmarks] Stamped 4 Seoul miniature landmarks: ${resSeoul.placed} blocks.`);
-  const resL9 = stampSubwayLine9(store);
-  console.log(`[SubwayLine9] Stamped 6-station Seoul Line 9 circular subway: ${resL9} blocks.`);
-  // Ensure invisible admin-only Warp Beacons are present at all major landmarks
-  for (const wb of DEFAULT_WARP_BEACONS) {
-    store.setBlock(wb.x, wb.y, wb.z, 'warp_beacon', 'System');
-    store.setWarpBeacon(wb.x, wb.y, wb.z, wb.name, 'System');
+  if (prevVer !== 'v17-seoul-landmarks-l9') {
+    const resSeoul = stampSeoulLandmarks(store);
+    console.log(`[SeoulLandmarks] Stamped 4 Seoul miniature landmarks: ${resSeoul.placed} blocks.`);
+    const resL9 = stampSubwayLine9(store);
+    console.log(`[SubwayLine9] Stamped 6-station Seoul Line 9 circular subway: ${resL9} blocks.`);
   }
+  // v18: Clean up old misplaced warp beacons, ensure solid 3x3 landing pad + clear 3x3 headroom & facing yaw!
+  for (const [ox, oy, oz] of [[57, 37, 23], [-50, 35, 94], [-150, 37, 136], [-140, 37, -64]]) {
+    if (store.getBlock(ox, oy, oz) === 'warp_beacon') store.setBlock(ox, oy, oz, null, 'System');
+    store.removeWarpBeacon(ox, oy, oz);
+  }
+  for (const wb of DEFAULT_WARP_BEACONS) {
+    // Ensure solid 3x3 landing pad at y-1 and clear 3x3 headroom at y..y+2 so players NEVER get stuck!
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dz = -1; dz <= 1; dz++) {
+        const px = wb.x + dx, pz = wb.z + dz;
+        if (!store.inBounds(px, wb.y, pz)) continue;
+        const below = store.getBlock(px, wb.y - 1, pz);
+        if (!below || !BLOCKS[below]?.solid || below === 'water') {
+          store.setBlock(px, wb.y - 1, pz, 'stone', 'System');
+        }
+        for (let dy = 0; dy <= 2; dy++) {
+          if (dx === 0 && dz === 0 && dy === 0) continue;
+          const cur = store.getBlock(px, wb.y + dy, pz);
+          if (cur && BLOCKS[cur]?.solid) store.setBlock(px, wb.y + dy, pz, null, 'System');
+        }
+      }
+    }
+    store.setBlock(wb.x, wb.y, wb.z, 'warp_beacon', 'System');
+    store.setWarpBeacon(wb.x, wb.y, wb.z, wb.name, 'System', wb.yaw);
+  }
+  store.saveNow('world');
   store.config.sandboxBuildVersion = SANDBOX_BUILD_VERSION;
   store.saveNow('config');
 }

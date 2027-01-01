@@ -1858,6 +1858,7 @@ export class GameUI {
           x: b.x + 0.5,
           y: b.y + 0.2,
           z: b.z + 0.5,
+          yaw: typeof b.yaw === 'number' ? b.yaw : null,
           accent: true
         }));
       } else {
@@ -1876,7 +1877,7 @@ export class GameUI {
         btn.className = 'btn-sm' + (w.accent ? ' accent' : '');
         btn.textContent = w.label;
         btn.addEventListener('click', () => {
-          this.cb.onWarp(w.x, w.y, w.z, w.label);
+          this.cb.onWarp(w.x, w.y, w.z, w.label, w.yaw);
         });
         quickRow.appendChild(btn);
       }

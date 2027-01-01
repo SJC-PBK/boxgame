@@ -315,10 +315,12 @@ export class WorldStore {
     return getBaseBlock(x, y, z);
   }
 
-  setWarpBeacon(x, y, z, name, author = '관리자') {
+  setWarpBeacon(x, y, z, name, author = '관리자', yaw = null) {
     const k = keyOf(x, y, z);
     const cleanName = String(name || '워프 지점').trim().slice(0, 24) || '워프 지점';
-    this.warpBeacons[k] = { x, y, z, name: cleanName, author };
+    const rec = { x, y, z, name: cleanName, author };
+    if (typeof yaw === 'number' && Number.isFinite(yaw)) rec.yaw = yaw;
+    this.warpBeacons[k] = rec;
     this.saveNow('warpBeacons');
     return this.warpBeacons[k];
   }

@@ -12,7 +12,7 @@ import { MonsterRenderer } from './monsters.js?v=20270101a';
 import { EventRenderer } from './events.js?v=20270101c';
 import { WorldExtras } from './worldExtras.js?v=20261228b';
 import { TouchControls } from './touchControls.js?v=20261128b';
-import { GameUI } from './ui.js?v=20270101c';
+import { GameUI } from './ui.js?v=20270101d';
 import { getBiomeAt, getBiomeLabel } from '../shared/terrainGen.js';
 
 // Global contextmenu suppression (fixes right-click browser menu when opening chests/furnaces!)
@@ -855,9 +855,26 @@ function applyGameSettings(s) {
   }
 }
 
-function warpPlayer(x, y, z, label = '') {
-  playerPos.set(x, y, z);
+function warpPlayer(x, y, z, label = '', targetYaw = null) {
+  let safeY = y;
+  if (worldRenderer) {
+    const bx = Math.floor(x), bz = Math.floor(z);
+    for (let lift = 0; lift < 16; lift++) {
+      const cy = Math.floor(safeY);
+      const b0 = worldRenderer.getBlock(bx, cy, bz);
+      const b1 = worldRenderer.getBlock(bx, cy + 1, bz);
+      const s0 = b0 && catalog[b0]?.solid;
+      const s1 = b1 && catalog[b1]?.solid;
+      if (!s0 && !s1) break;
+      safeY += 1;
+    }
+  }
+  playerPos.set(x, safeY, z);
   playerVel.set(0, 0, 0);
+  if (typeof targetYaw === 'number' && Number.isFinite(targetYaw)) {
+    yaw = targetYaw;
+    pitch = 0;
+  }
   sound.playWarp();
   if (label) ui.toast(`🌀 ${label}(으)로 순간이동했습니다!`, 'success');
 }
@@ -915,7 +932,7 @@ const ui = new GameUI({
   onNextBgm: () => sound.nextBgmTrack().title,
   onToggleBrush: () => toggleBrushPopup(),
   onApplySettings: (s) => applyGameSettings(s),
-  onWarp: (x, y, z, label) => warpPlayer(x, y, z, label),
+  onWarp: (x, y, z, label, targetYaw) => warpPlayer(x, y, z, label, targetYaw),
   getMinimapData: () => ({
     worldRenderer,
     playerPos,
