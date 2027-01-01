@@ -110,7 +110,8 @@ export class NightMonsterManager {
       const monster = {
         id,
         ownerId: player.id,
-        role, // 'weeder' | 'chaser'
+        role, // 'weeder' | 'chaser' | 'boss'
+        isBoss: false,
         name: pick(role === 'weeder' ? WEEDER_NAMES : CHASER_NAMES),
         design,
         x: bx + 0.5,
@@ -128,6 +129,54 @@ export class NightMonsterManager {
       };
       this.monsters.set(id, monster);
       return monster;
+    }
+    return null;
+  }
+
+  spawnBossNear(player) {
+    if (!player) return null;
+    for (const m of this.monsters.values()) {
+      if (m.isBoss) return m; // Keep at most 1 Boss Puddingmon active at once
+    }
+    for (let tries = 0; tries < 24; tries++) {
+      const angle = Math.random() * Math.PI * 2;
+      const dist = 8 + Math.random() * 6;
+      const bx = Math.floor(player.x + Math.cos(angle) * dist);
+      const bz = Math.floor(player.z + Math.sin(angle) * dist);
+      if (!this.store.inBounds(bx, 40, bz)) continue;
+      const sy = this._findSurfaceNear(bx, bz, player.y);
+      if (sy === null) continue;
+      const id = `mboss${this.nextId++}`;
+      const boss = {
+        id,
+        ownerId: player.id,
+        role: 'chaser',
+        isBoss: true,
+        name: '👑 보스 푸딩몬',
+        design: {
+          bodyShape: 'chubby',
+          bodyColor: '#f472b6',
+          accentColor: '#fef08a',
+          accessory: 'crown',
+          eyeStyle: 'big',
+          scale: 1.65,
+          cheekColor: '#fb7185'
+        },
+        x: bx + 0.5,
+        y: sy,
+        z: bz + 0.5,
+        yaw: 0,
+        hp: 10,
+        maxHp: 10,
+        speed: 1.25,
+        moveTimer: 2,
+        moving: true,
+        weedTimer: 999,
+        lastAttackAt: 0,
+        hitAt: 0
+      };
+      this.monsters.set(id, boss);
+      return boss;
     }
     return null;
   }
@@ -312,8 +361,8 @@ export class NightMonsterManager {
 
     if (m.hp <= 0) {
       this.monsters.delete(id);
-      this.respawnCooldowns.set(`${m.ownerId}:${m.role}`, Date.now() + 25_000);
-      return { killed: true, name: m.name, role: m.role };
+      if (!m.isBoss) this.respawnCooldowns.set(`${m.ownerId}:${m.role}`, Date.now() + 25_000);
+      return { killed: true, isBoss: !!m.isBoss, name: m.name, role: m.role, x: m.x, y: m.y, z: m.z };
     }
     return { hit: true, name: m.name, hp: m.hp, maxHp: m.maxHp };
   }

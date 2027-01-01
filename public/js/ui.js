@@ -231,6 +231,26 @@ export class GameUI {
       this.cb.send({ type: 'admin_announce', text: txt });
       inp.value = '';
     });
+    document.getElementById('btn-adm-evt-treasure')?.addEventListener('click', () => {
+      this.cb.send({ type: 'admin_event_action', action: 'treasure_wave' });
+    });
+    document.getElementById('btn-adm-evt-boss')?.addEventListener('click', () => {
+      this.cb.send({ type: 'admin_event_action', action: 'spawn_boss' });
+    });
+    document.getElementById('btn-adm-chal-start')?.addEventListener('click', () => {
+      const topic = document.getElementById('adm-chal-topic')?.value || '가장 멋진 우리 집 꾸미기';
+      this.cb.send({ type: 'admin_event_action', action: 'challenge_start', topic });
+    });
+    document.getElementById('btn-adm-chal-stop')?.addEventListener('click', () => {
+      this.cb.send({ type: 'admin_event_action', action: 'challenge_stop' });
+    });
+    document.getElementById('btn-adm-chal-winner')?.addEventListener('click', () => {
+      const inp = document.getElementById('adm-chal-winner');
+      const winner = inp?.value.trim() || '';
+      if (!winner) return;
+      this.cb.send({ type: 'admin_event_action', action: 'challenge_winner', winner });
+      inp.value = '';
+    });
 
     // Admin Photo / Map Auto-Builder
     this._imgBuilder = new ImageAutoBuilder(document.getElementById('adm-img-preview'));

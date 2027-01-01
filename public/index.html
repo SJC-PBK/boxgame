@@ -78,6 +78,7 @@
           </div>
         </div>
         <span id="hud-coords" class="info-pill">XYZ: 0, 17, 0</span>
+        <span id="hud-event-pill" class="info-pill" title="별사탕 & 서울 스탬프 투어 진행도">⭐ 0 · 📌 0/6</span>
         <span id="hud-target-block" class="info-pill hidden">🎯 -</span>
         <button id="btn-fullscreen" class="hud-btn fullscreen-btn" title="전체화면 전환 (브라우저 표시줄 숨기기)">⛶</button>
         <span id="hud-mode" class="info-pill">🚶 걷기 (Space×2 비행)</span>
@@ -119,6 +120,11 @@
     <div id="fire-drill-banner" class="fire-drill-banner hidden">
       <span>🚨 <b>모의 화재 대피 훈련 중!</b> 2~7층: 계단 → 2층 후문 · 1층: 1층 정문으로 대피하세요!</span>
       <button type="button" id="btn-fire-drill-stop" class="btn-sm danger">훈련 종료</button>
+    </div>
+
+    <!-- 10-Minute Building Challenge Live Banner -->
+    <div id="challenge-banner" class="fire-drill-banner hidden" style="background:linear-gradient(90deg,rgba(2,132,199,0.92),rgba(79,70,229,0.92));border-color:#7dd3fc;">
+      <span id="challenge-banner-text">🏗️ <b>10분 건축 챌린지!</b></span>
     </div>
 
     <!-- Happiness Plus Center: Moving Elevator Floor Panel HUD -->
@@ -572,6 +578,28 @@
             <button id="btn-adm-announce" class="btn-sm accent">공지 전송</button>
           </div>
 
+          <div class="section-title">🎉 아이들 재미 이벤트 & 10분 건축 챌린지</div>
+          <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;padding:10px 12px;border-radius:10px;background:rgba(15,23,42,0.55);border:1px solid var(--border);">
+            <div class="btn-row">
+              <button type="button" id="btn-adm-evt-treasure" class="btn-sm accent">🎁 보물상자 4개 소환</button>
+              <button type="button" id="btn-adm-evt-boss" class="btn-sm">👑 보스 푸딩몬 소환</button>
+            </div>
+            <div class="input-row">
+              <select id="adm-chal-topic" class="select-sm" style="flex:1;">
+                <option value="가장 멋진 우리 집 꾸미기">🏠 가장 멋진 우리 집 꾸미기</option>
+                <option value="최고의 기차역 만들기">🚇 최고의 기차역 만들기</option>
+                <option value="바닷속 비밀기지 만들기">🐬 바닷속 비밀기지 만들기</option>
+                <option value="서울 랜드마크 자유 건축">🗼 서울 랜드마크 자유 건축</option>
+              </select>
+              <button type="button" id="btn-adm-chal-start" class="btn-sm accent">🏗️ 10분 시작</button>
+              <button type="button" id="btn-adm-chal-stop" class="btn-sm danger">종료</button>
+            </div>
+            <div class="input-row">
+              <input id="adm-chal-winner" type="text" maxlength="20" placeholder="우승자 닉네임 입력" style="flex:1;" />
+              <button type="button" id="btn-adm-chal-winner" class="btn-sm accent">🏆 건축왕 발표</button>
+            </div>
+          </div>
+
           <div class="section-title">👥 접속자 관리</div>
           <div id="adm-player-list" class="item-list" style="margin-bottom:10px;"></div>
 
@@ -915,6 +943,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/main.js?v=20270101b"></script>
+  <script type="module" src="./js/main.js?v=20270101c"></script>
 </body>
 </html>

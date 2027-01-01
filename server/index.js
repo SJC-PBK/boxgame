@@ -24,6 +24,13 @@ import {
   stampSubwaySystem, SUBWAY_ELEVATOR_CONFIGS, SubwayController
 } from './subwaySystem.js';
 import {
+  stampSeoulLandmarks, LOTTE_TOWER_ELEV_CONFIG
+} from './seoulLandmarks.js';
+import {
+  stampSubwayLine9, SubwayLine9Controller
+} from './subwayLine9.js';
+import { EventManager } from './events.js';
+import {
   stampEmergencyBuildings, EMERGENCY_HELI_CONFIGS
 } from './emergencyBuildings.js';
 
@@ -60,6 +67,7 @@ const DATA_DIR = path.resolve(ROOT_DIR, process.env.DATA_DIR || './data');
 const store = new WorldStore(DATA_DIR);
 const animals = new AnimalManager(store);
 const nightMonsters = new NightMonsterManager(store);
+const eventsMgr = new EventManager(store);
 const trains = new TrainManager(store, DATA_DIR);
 const jobWorld = createJobVillageWorld();
 let centerWorld = createCenterWorld();
@@ -128,10 +136,14 @@ const DEFAULT_WARP_BEACONS = [
   { x: 110, y: 37, z: -61, name: '🚇 1역 초원중앙역' },
   { x: 195, y: 37, z: -61, name: '🚇 2역 설원파크역' },
   { x: 121, y: 39, z: 115, name: '🚓 행복경찰서' },
-  { x: 188, y: 39, z: 115, name: '🚒 행복소방서' }
+  { x: 188, y: 39, z: 115, name: '🚒 행복소방서' },
+  { x: 0,   y: 37, z: 138, name: '🗼 롯데월드타워' },
+  { x: -150,y: 37, z: 136, name: '🏟️ 서울월드컵경기장' },
+  { x: -140,y: 37, z: -64, name: '🏯 경복궁 광화문' },
+  { x: 0,   y: 37, z: -94, name: '🗼 N서울타워' }
 ];
 
-const SANDBOX_BUILD_VERSION = 'v16-ocean-flora';
+const SANDBOX_BUILD_VERSION = 'v17-seoul-landmarks-l9';
 if (store.config.sandboxBuildVersion !== SANDBOX_BUILD_VERSION) {
   const prevVer = store.config.sandboxBuildVersion;
   if (!prevVer) {
@@ -141,35 +153,41 @@ if (store.config.sandboxBuildVersion !== SANDBOX_BUILD_VERSION) {
     console.log(`[SandboxBuilds] Stamped 5F Semi-Basement Villa: ${resV.placed} blocks.`);
     stampSampleTrainLoop(store, trains);
   }
-  if (!['v6-celesville-mirror-elev', 'v7-seoul-subway-2stations', 'v8-police-fire-helipads', 'v9-subway-fix-warp-beacons', 'v10-emergency-stairs-jail', 'v11-fire-stairs-open', 'v12-celesville-elev-58-37-48', 'v13-fix-cityville-beacon', 'v14-celesville-exterior-align', 'v15-center-reset-jobvillage'].includes(prevVer)) {
+  if (!['v6-celesville-mirror-elev', 'v7-seoul-subway-2stations', 'v8-police-fire-helipads', 'v9-subway-fix-warp-beacons', 'v10-emergency-stairs-jail', 'v11-fire-stairs-open', 'v12-celesville-elev-58-37-48', 'v13-fix-cityville-beacon', 'v14-celesville-exterior-align', 'v15-center-reset-jobvillage', 'v16-ocean-flora'].includes(prevVer)) {
     const resApt = stampCelesvilleIntoSandbox(store, SANDBOX_CELESVILLE_ORIGIN);
     console.log(`[SandboxBuilds] Stamped 10F Woojin Celesville Apt at (${SANDBOX_CELESVILLE_ORIGIN.x}, ${SANDBOX_CELESVILLE_ORIGIN.y}, ${SANDBOX_CELESVILLE_ORIGIN.z}): ${resApt.placed} blocks.`);
   }
-  if (!['v9-subway-fix-warp-beacons', 'v10-emergency-stairs-jail', 'v11-fire-stairs-open', 'v12-celesville-elev-58-37-48', 'v13-fix-cityville-beacon', 'v14-celesville-exterior-align', 'v15-center-reset-jobvillage'].includes(prevVer)) {
+  if (!['v9-subway-fix-warp-beacons', 'v10-emergency-stairs-jail', 'v11-fire-stairs-open', 'v12-celesville-elev-58-37-48', 'v13-fix-cityville-beacon', 'v14-celesville-exterior-align', 'v15-center-reset-jobvillage', 'v16-ocean-flora'].includes(prevVer)) {
     const subCount = stampSubwaySystem(store);
     console.log(`[SubwaySystem] Re-stamped 2 underground Seoul Metro stations (entrance pit fixed): ${subCount} blocks.`);
   }
-  if (!['v10-emergency-stairs-jail', 'v11-fire-stairs-open', 'v12-celesville-elev-58-37-48', 'v13-fix-cityville-beacon', 'v14-celesville-exterior-align', 'v15-center-reset-jobvillage'].includes(prevVer)) {
+  if (!['v10-emergency-stairs-jail', 'v11-fire-stairs-open', 'v12-celesville-elev-58-37-48', 'v13-fix-cityville-beacon', 'v14-celesville-exterior-align', 'v15-center-reset-jobvillage', 'v16-ocean-flora'].includes(prevVer)) {
     const emgCount = stampEmergencyBuildings(store);
     console.log(`[EmergencyBuildings] Stamped Police & Fire Stations: ${emgCount} blocks.`);
   }
-  if (!['v12-celesville-elev-58-37-48', 'v13-fix-cityville-beacon', 'v14-celesville-exterior-align', 'v15-center-reset-jobvillage'].includes(prevVer)) {
+  if (!['v12-celesville-elev-58-37-48', 'v13-fix-cityville-beacon', 'v14-celesville-exterior-align', 'v15-center-reset-jobvillage', 'v16-ocean-flora'].includes(prevVer)) {
     const celUpdated = applyCelesvilleElevatorAnd3FUpdate(store);
     console.log(`[CelesvilleUpdate] Moved elevator to (58,37,48) & rotated 3F (Left=301호, Right=302호): ${celUpdated} blocks.`);
   }
-  if (!['v14-celesville-exterior-align', 'v15-center-reset-jobvillage'].includes(prevVer)) {
+  if (!['v14-celesville-exterior-align', 'v15-center-reset-jobvillage', 'v16-ocean-flora'].includes(prevVer)) {
     const extCount = alignCelesvilleExteriorTo3F(store);
     console.log(`[CelesvilleExterior] Aligned 4F..10F & Rooftop to 3F footprint (1F..3F untouched): ${extCount} blocks.`);
   }
-  if (prevVer && prevVer !== 'v15-center-reset-jobvillage') {
+  if (prevVer && !['v15-center-reset-jobvillage', 'v16-ocean-flora'].includes(prevVer)) {
     const resC = stampCenterIntoSandbox(store, SANDBOX_CENTER_ORIGIN);
     console.log(`[SandboxBuilds] Reset Happiness Plus Center (${resC.sourceLabel}, 180° rotated): ${resC.placed} blocks.`);
     const resJob = stampJobVillageIntoSandbox(store, SANDBOX_JOB_VILLAGE_ORIGIN);
     console.log(`[SandboxBuilds] Stamped Job Village beside Happiness Plus Center at (${SANDBOX_JOB_VILLAGE_ORIGIN.x}, ${SANDBOX_JOB_VILLAGE_ORIGIN.y}, ${SANDBOX_JOB_VILLAGE_ORIGIN.z}): ${resJob.placed} blocks.`);
   }
-  // v16: Sparsely populate natural underwater seabeds with seaweed & coral
-  const resFlora = stampOceanFloraIntoSandbox(store);
-  console.log(`[OceanFlora] Stamped sparse underwater seaweed & coral: ${resFlora.placed} blocks.`);
+  if (prevVer !== 'v16-ocean-flora') {
+    const resFlora = stampOceanFloraIntoSandbox(store);
+    console.log(`[OceanFlora] Stamped sparse underwater seaweed & coral: ${resFlora.placed} blocks.`);
+  }
+  // v17: Stamp 4 Seoul Landmarks (Lotte Tower, World Cup Stadium, Gwanghwamun, N Seoul Tower) + Line 9 Circular Subway!
+  const resSeoul = stampSeoulLandmarks(store);
+  console.log(`[SeoulLandmarks] Stamped 4 Seoul miniature landmarks: ${resSeoul.placed} blocks.`);
+  const resL9 = stampSubwayLine9(store);
+  console.log(`[SubwayLine9] Stamped 6-station Seoul Line 9 circular subway: ${resL9} blocks.`);
   // Ensure invisible admin-only Warp Beacons are present at all major landmarks
   for (const wb of DEFAULT_WARP_BEACONS) {
     store.setBlock(wb.x, wb.y, wb.z, 'warp_beacon', 'System');
@@ -195,8 +213,9 @@ if (store.config.sandboxBuildVersion !== SANDBOX_BUILD_VERSION) {
   }
 }
 
-// Automated 6-car Seoul Metro Line-2 Train & PSD Controller (2-minute cycle)
+// Automated 6-car Seoul Metro Line-2 Train & Line-9 Circular Express Controller
 const subwayCtrl = new SubwayController(store, trains, (msg, exclude, world) => broadcast(msg, exclude, world));
+const subwayLine9Ctrl = new SubwayLine9Controller(store, trains, (msg, exclude, world) => broadcast(msg, exclude, world));
 
 // Track placed automatic railway crossing gates (rail_gate_open / rail_gate_closed) for O(1) proximity sensing
 const railGateKeys = new Set();
@@ -207,12 +226,13 @@ for (const [k, v] of store.deltas.entries()) {
 // 10Hz real-time Train Physics, Automated Subway, Action-Card, Auto Crossing Gate & Animal Push Tick Loop
 setInterval(() => {
   const subwayMoved = subwayCtrl.tick();
+  const l9Moved = subwayLine9Ctrl.tick();
   let hasSandboxPlayers = false;
   for (const p of players.values()) {
     if (p.world === 'sandbox') { hasSandboxPlayers = true; break; }
   }
   const { anyMoved: manualMoved, events, switchChanges } = trains.tick(0.1);
-  const anyMoved = manualMoved || subwayMoved;
+  const anyMoved = manualMoved || subwayMoved || l9Moved;
   if (switchChanges && switchChanges.length > 0 && hasSandboxPlayers) {
     broadcast({ type: 'blocks_batch', changes: switchChanges, by: 'TrainSwitch' }, null, 'sandbox');
   }
@@ -451,8 +471,8 @@ const SANDBOX_CENTER_ELEV_CONFIG = {
   }))
 };
 const subwayElevators = new Map();
-for (const cfg of [SANDBOX_CENTER_ELEV_CONFIG, ...SUBWAY_ELEVATOR_CONFIGS, ...EMERGENCY_HELI_CONFIGS]) {
-  const startIdx = (cfg.kind === 'helicopter' || cfg.id === 'sandbox_center') ? 0 : 2;
+for (const cfg of [SANDBOX_CENTER_ELEV_CONFIG, LOTTE_TOWER_ELEV_CONFIG, ...SUBWAY_ELEVATOR_CONFIGS, ...EMERGENCY_HELI_CONFIGS]) {
+  const startIdx = (cfg.kind === 'helicopter' || cfg.id === 'sandbox_center' || cfg.id === 'lotte_tower') ? 0 : 2;
   subwayElevators.set(cfg.id, {
     id: cfg.id,
     config: cfg,
@@ -1276,6 +1296,16 @@ setInterval(() => {
   for (const fk of updatedFurnaces) {
     if (store.furnaces[fk]) broadcastFurnaceToViewers(fk, store.furnaces[fk]);
   }
+  const evts = eventsMgr.tick();
+  for (const ev of evts) {
+    if (ev.kind === 'treasure_wave') {
+      broadcast({ type: 'event_state', state: eventsMgr.serializeWorldState() }, null, 'sandbox');
+      broadcast({ type: 'chat', system: true, text: '🎁 하늘에서 황금 보물상자 4개가 떨어졌습니다! 주변에서 반짝이는 빛기둥을 찾아 우클릭해 보세요!' }, null, 'sandbox');
+    } else if (ev.kind === 'challenge_end') {
+      broadcast({ type: 'event_state', state: eventsMgr.serializeWorldState() }, null, 'sandbox');
+      broadcast({ type: 'chat', system: true, text: `🏁 10분 건축 챌린지 [${ev.topic}] 시간이 종료되었습니다! 서로의 멋진 작품을 구경해 보세요!` }, null, 'sandbox');
+    }
+  }
 }, 1000);
 
 wss.on('connection', (ws) => {
@@ -1383,6 +1413,8 @@ wss.on('connection', (ws) => {
         worldWeather,
         animals: isStaticZone ? [] : animals.serializeAll(),
         monsters: worldMode === 'sandbox' ? nightMonsters.serializeAll() : [],
+        eventState: worldMode === 'sandbox' ? eventsMgr.serializeWorldState() : null,
+        eventStats: eventsMgr.serializePlayerStats(nickname),
         signs: worldMode === 'job' ? jobWorld.signs : (worldMode === 'center' ? centerWorld.signs : store.signs),
         portals: isStaticZone ? {} : store.portals,
         beacons: isStaticZone ? {} : store.beacons,
@@ -3372,11 +3404,92 @@ wss.on('connection', (ws) => {
         const res = nightMonsters.hit(String(msg.id || ''), player.x, player.z);
         if (!res) return;
         if (res.killed) {
-          send(ws, { type: 'toast', level: 'success', text: `✨ ${res.name}을(를) 물리쳤습니다!` });
+          const starsGain = res.isBoss ? 5 : 1;
+          const stats = eventsMgr.addStars(player.nickname, starsGain, true);
+          send(ws, { type: 'event_stats', stats });
+          if (res.isBoss) {
+            broadcast({ type: 'event_fireworks', x: res.x, y: res.y, z: res.z }, null, 'sandbox');
+            broadcast({ type: 'chat', system: true, text: `👑 ${player.nickname}님이 거대 보스 푸딩몬을 물리쳤습니다!! (+5 ⭐ 별사탕)` }, null, 'sandbox');
+          } else {
+            send(ws, { type: 'toast', level: 'success', text: `✨ ${res.name} 퇴치! (+1 ⭐ 별사탕 · 총 ${stats.stars}개)` });
+          }
         } else {
           send(ws, { type: 'toast', level: 'info', text: `💥 ${res.name} 공격! (남은 체력 ${res.hp}/${res.maxHp})` });
         }
         broadcast({ type: 'monsters_update', monsters: nightMonsters.serializeAll() }, null, 'sandbox');
+        break;
+      }
+
+      case 'event_interact': {
+        if (player.world !== 'sandbox') return;
+        const kind = String(msg.kind || '');
+        const id = String(msg.id || '');
+        if (kind === 'treasure') {
+          const res = eventsMgr.openTreasure(id, player.nickname);
+          if (!res) return;
+          if (res.loot?.item) {
+            addItemToSlots(player.bag, res.loot.item, res.loot.count || 1);
+            send(ws, { type: 'bag_update', bag: player.bag });
+          }
+          send(ws, { type: 'event_stats', stats: res.stats });
+          broadcast({ type: 'event_fireworks', x: res.tr.x, y: res.tr.y, z: res.tr.z }, null, 'sandbox');
+          broadcast({ type: 'event_state', state: eventsMgr.serializeWorldState() }, null, 'sandbox');
+          broadcast({ type: 'chat', system: true, text: `🎁 ${player.nickname}님이 황금 보물상자에서 [${res.loot.label}] + ⭐3개를 획득했습니다! (남은 상자 ${res.remaining}개)` }, null, 'sandbox');
+        } else if (kind === 'pearl') {
+          const res = eventsMgr.collectPearl(id, player.nickname);
+          if (!res) return;
+          send(ws, { type: 'event_stats', stats: res.stats });
+          send(ws, { type: 'toast', level: 'success', text: `🦪 반짝이는 진주 조개 발견! (+2 ⭐ 별사탕 · 총 ${res.stats.stars}개)` });
+          broadcast({ type: 'event_fireworks', x: res.pearl.x, y: res.pearl.y, z: res.pearl.z }, null, 'sandbox');
+          broadcast({ type: 'event_state', state: eventsMgr.serializeWorldState() }, null, 'sandbox');
+        } else if (kind === 'stamp') {
+          const res = eventsMgr.collectStamp(id, player.nickname);
+          if (!res) return;
+          send(ws, { type: 'event_stats', stats: res.stats });
+          if (res.already) {
+            send(ws, { type: 'toast', level: 'info', text: `📌 이미 [${res.cp.name}] 도장을 찍었습니다! (${res.stats.stamps.length}/${res.stats.totalStamps})` });
+          } else if (res.completedNow) {
+            broadcast({ type: 'event_fireworks', x: res.cp.x, y: res.cp.y + 1, z: res.cp.z }, null, 'sandbox');
+            broadcast({ type: 'chat', system: true, text: `🏆 ${player.nickname}님이 서울 랜드마크 스탬프 6/6을 모두 모았습니다! [서울 탐험왕] 칭호 + ⭐10개 획득!!` }, null, 'sandbox');
+          } else {
+            broadcast({ type: 'event_fireworks', x: res.cp.x, y: res.cp.y + 1, z: res.cp.z }, null, 'sandbox');
+            send(ws, { type: 'toast', level: 'success', text: `📌 [${res.cp.name}] 스탬프 완료! (${res.stats.stamps.length}/${res.stats.totalStamps} · +2 ⭐)` });
+          }
+        }
+        break;
+      }
+
+      case 'admin_event_action': {
+        if (!player.isAdmin || player.world !== 'sandbox') return;
+        const act = String(msg.action || '');
+        if (act === 'treasure_wave') {
+          eventsMgr.spawnTreasureWave(4);
+          broadcast({ type: 'event_state', state: eventsMgr.serializeWorldState() }, null, 'sandbox');
+          broadcast({ type: 'chat', system: true, text: `🎁 관리자가 황금 보물상자 4개를 소환했습니다! 빛기둥을 찾아 열어보세요!` }, null, 'sandbox');
+        } else if (act === 'spawn_boss') {
+          const boss = nightMonsters.spawnBossNear(player);
+          if (boss) {
+            broadcast({ type: 'monsters_update', monsters: nightMonsters.serializeAll() }, null, 'sandbox');
+            broadcast({ type: 'chat', system: true, text: `👑 거대 [보스 푸딩몬]이 나타났습니다! 친구들과 힘을 합쳐 10번 공격해 물리치세요!` }, null, 'sandbox');
+          }
+        } else if (act === 'challenge_start') {
+          const topic = String(msg.topic || '가장 멋진 우리 집 꾸미기').slice(0, 40);
+          eventsMgr.startChallenge(topic, player.nickname, 600);
+          broadcast({ type: 'event_state', state: eventsMgr.serializeWorldState() }, null, 'sandbox');
+          broadcast({ type: 'chat', system: true, text: `🏗️ [10분 건축 챌린지 시작!] 주제: "${topic}" — 10분 동안 멋지게 만들어 보세요!` }, null, 'sandbox');
+        } else if (act === 'challenge_stop') {
+          eventsMgr.stopChallenge();
+          broadcast({ type: 'event_state', state: eventsMgr.serializeWorldState() }, null, 'sandbox');
+          broadcast({ type: 'chat', system: true, text: `⏹ 10분 건축 챌린지가 종료되었습니다.` }, null, 'sandbox');
+        } else if (act === 'challenge_winner') {
+          const winner = String(msg.winner || '').trim().slice(0, 20);
+          if (winner) {
+            eventsMgr.stopChallenge();
+            broadcast({ type: 'event_state', state: eventsMgr.serializeWorldState() }, null, 'sandbox');
+            broadcast({ type: 'event_fireworks', x: player.x, y: player.y + 1, z: player.z }, null, 'sandbox');
+            broadcast({ type: 'chat', system: true, text: `🏆🎉 축하합니다!! 오늘의 건축왕은 [${winner}]님입니다!! 🎉🏆` }, null, 'sandbox');
+          }
+        }
         break;
       }
 

@@ -9,9 +9,10 @@ import { SkySystem } from './sky.js?v=20261228a';
 import { SoundEngine } from './sound.js?v=20261205a';
 import { AnimalRenderer } from './animals.js?v=20270101b';
 import { MonsterRenderer } from './monsters.js?v=20270101a';
+import { EventRenderer } from './events.js?v=20270101c';
 import { WorldExtras } from './worldExtras.js?v=20261228b';
 import { TouchControls } from './touchControls.js?v=20261128b';
-import { GameUI } from './ui.js?v=20270101b';
+import { GameUI } from './ui.js?v=20270101c';
 import { getBiomeAt, getBiomeLabel } from '../shared/terrainGen.js';
 
 // Global contextmenu suppression (fixes right-click browser menu when opening chests/furnaces!)
@@ -92,7 +93,36 @@ const sky = new SkySystem(scene, hemiLight, dirLight);
 const sound = new SoundEngine();
 const animalRenderer = new AnimalRenderer(scene);
 const monsterRenderer = new MonsterRenderer(scene);
+const eventRenderer = new EventRenderer(scene);
 const worldExtras = new WorldExtras(scene);
+
+// Kids Event HUD state (Star Candy, Stamps, 10m Building Challenge, Dolphin Swim Buff)
+const elHudEventPill = document.getElementById('hud-event-pill');
+const elChallengeBanner = document.getElementById('challenge-banner');
+const elChallengeBannerText = document.getElementById('challenge-banner-text');
+let activeChallengeEndAt = 0;
+let activeChallengeTopic = '';
+let dolphinBuffUntil = 0;
+let lastDolphinCheckAt = 0;
+
+function updateEventStatsUI(stats) {
+  if (!stats || !elHudEventPill) return;
+  const titleBadge = stats.explorerTitle ? ' 🏆서울탐험왕' : '';
+  elHudEventPill.textContent = `⭐ ${stats.stars || 0} · 📌 ${(stats.stamps || []).length}/${stats.totalStamps || 6}${titleBadge}`;
+  eventRenderer.setCollectedStamps(stats.stamps || []);
+}
+
+function updateChallengeStateUI(chal) {
+  if (chal && chal.active && chal.remainingMs > 0) {
+    activeChallengeTopic = chal.topic || '건축 챌린지';
+    activeChallengeEndAt = Date.now() + chal.remainingMs;
+    elChallengeBanner?.classList.remove('hidden');
+  } else {
+    activeChallengeEndAt = 0;
+    activeChallengeTopic = '';
+    elChallengeBanner?.classList.add('hidden');
+  }
+}
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
@@ -932,6 +962,8 @@ function resetToLogin() {
   remotePlayers.clear();
   animalRenderer.clear();
   monsterRenderer.clear();
+  eventRenderer.clear();
+  updateChallengeStateUI(null);
   worldExtras.syncRemoteLinks([]);
   if (selfRig) { scene.remove(selfRig.group); selfRig = null; }
   if (fpHand) { camera.remove(fpHand.root); fpHand = null; }
@@ -1226,6 +1258,11 @@ function handleServerMessage(msg) {
 
       animalRenderer.syncAll(msg.animals);
       monsterRenderer.syncAll(msg.monsters || []);
+      if (msg.eventState) {
+        eventRenderer.syncState(msg.eventState);
+        updateChallengeStateUI(msg.eventState.challenge);
+      }
+      if (msg.eventStats) updateEventStatsUI(msg.eventStats);
 
       ui.init(catalog, msg.recipes, textures, selfPlayer);
       ui.setServerConfig(msg.serverConfig);
@@ -1511,6 +1548,22 @@ function handleServerMessage(msg) {
       ui.toast(`👾 ${msg.name || '몬스터'}에게 공격당했습니다! (-${msg.damage || 1} HP · 남은 체력 ${msg.hp}/20)`, 'warn');
       break;
 
+    case 'event_state':
+      if (msg.state) {
+        eventRenderer.syncState(msg.state);
+        updateChallengeStateUI(msg.state.challenge);
+      }
+      break;
+
+    case 'event_stats':
+      if (msg.stats) updateEventStatsUI(msg.stats);
+      break;
+
+    case 'event_fireworks':
+      eventRenderer.spawnFireworks(msg.x ?? playerPos.x, msg.y ?? playerPos.y, msg.z ?? playerPos.z);
+      sound.playWarp();
+      break;
+
     case 'trains_update':
       worldExtras.syncTrains(msg.trains || []);
       break;
@@ -1688,6 +1741,15 @@ function getEyeAndLook() {
 function handleRightClickOrInteract(interactOnly = false) {
   if (!joined) return;
   const { eyePos, lookDir } = getEyeAndLook();
+
+  // 0.9 Check Event Objects (Golden Treasure Chests, 6 Landmark Stamps, Underwater Pearl Clams!)
+  const evHit = eventRenderer.raycast(eyePos, lookDir, 5.8);
+  if (evHit) {
+    fpHand?.triggerSwing();
+    sound.playOpen();
+    send({ type: 'event_interact', kind: evHit.kind, id: evHit.id });
+    return;
+  }
 
   // 1. Check sheep shearing on right-click
   const animalHit = animalRenderer.raycast(eyePos, lookDir, 5.0);
@@ -2623,7 +2685,26 @@ function updatePhysics(dt) {
       if (!collides(playerPos.x, nextY, playerPos.z)) playerPos.y = nextY;
       onGround = true;
     } else if (inWater) {
-      // Gentle buoyancy & swimming (Space to swim up, Shift to dive down)
+      // Gentle buoyancy & swimming (Space to swim up, Shift to dive down) + Dolphin Friend Swim Speed Buff!
+      const nowMs = Date.now();
+      if (nowMs - lastDolphinCheckAt > 1000) {
+        lastDolphinCheckAt = nowMs;
+        for (const a of animalRenderer.map.values()) {
+          if (a.data?.type === 'dolphin') {
+            const d = a.mesh.group.position.distanceTo(playerPos);
+            if (d <= 4.6) {
+              const wasActive = nowMs < dolphinBuffUntil;
+              dolphinBuffUntil = nowMs + 15000;
+              if (!wasActive) ui.toast('🐬 돌고래 친구와 함께 헤엄쳐서 수영 속도가 빨라졌어요! (15초)', 'success');
+              break;
+            }
+          }
+        }
+      }
+      if (nowMs < dolphinBuffUntil) {
+        playerVel.x *= 1.38;
+        playerVel.z *= 1.38;
+      }
       if (jumpActive) playerVel.y = Math.min(4.6, playerVel.y + 18 * dt);
       else if (descendActive) playerVel.y = Math.max(-4.2, playerVel.y - 14 * dt);
       else playerVel.y = Math.max(-1.6, playerVel.y - 5.5 * dt);
@@ -2758,6 +2839,12 @@ function animate(now) {
     remotePlayers.update(dt);
     animalRenderer.update(dt);
     monsterRenderer.update(dt, camera.position);
+    eventRenderer.update(dt);
+    if (activeChallengeEndAt > 0 && elChallengeBannerText) {
+      const rem = Math.max(0, Math.ceil((activeChallengeEndAt - Date.now()) / 1000));
+      elChallengeBannerText.innerHTML = `🏗️ <b>10분 건축 챌린지:</b> ${activeChallengeTopic} · 남은 시간 <b>${formatMinSec(rem)}</b>`;
+      if (rem <= 0) updateChallengeStateUI(null);
+    }
     // Update Real Moving Elevator / Helicopter HUD (cached DOM + dirty-checked for zero per-frame DOM thrashing!)
     if (_elElevHud) {
       const showElev = (currentWorldMode === 'center' || currentWorldMode === 'sandbox') && (worldExtras.isInsideElevator(playerPos) || worldExtras.isNearElevator(playerPos));
