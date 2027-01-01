@@ -2,6 +2,74 @@ import * as THREE from '../vendor/three/three.module.min.js';
 
 function createAnimalMesh(type) {
   const group = new THREE.Group();
+
+  // Aquatic Species: Cute Goldfish & Dolphin!
+  if (type === 'goldfish') {
+    const orangeMat = new THREE.MeshLambertMaterial({ color: '#fb923c' });
+    const brightMat = new THREE.MeshLambertMaterial({ color: '#fdba74' });
+    const bellyMat  = new THREE.MeshLambertMaterial({ color: '#fff7ed' });
+    const eyeWMat   = new THREE.MeshLambertMaterial({ color: '#ffffff' });
+    const eyeDMat   = new THREE.MeshLambertMaterial({ color: '#0f172a' });
+
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.28, 0.44), orangeMat);
+    body.position.set(0, 0.22, 0);
+    const belly = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.08, 0.34), bellyMat);
+    belly.position.set(0, 0.10, -0.02);
+    const dorsal = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.14, 0.22), brightMat);
+    dorsal.position.set(0, 0.40, 0.02);
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.26, 0.22), brightMat);
+    tail.position.set(0, 0.22, 0.31);
+    const finL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 0.14), brightMat);
+    finL.position.set(-0.17, 0.18, -0.04);
+    const finR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 0.14), brightMat);
+    finR.position.set(0.17, 0.18, -0.04);
+    for (const side of [-1, 1]) {
+      const ew = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.09, 0.09), eyeWMat);
+      ew.position.set(side * 0.125, 0.26, -0.14);
+      const ed = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.05, 0.05), eyeDMat);
+      ed.position.set(side * 0.13, 0.26, -0.15);
+      group.add(ew, ed);
+    }
+    group.add(body, belly, dorsal, tail, finL, finR);
+    return { group, legs: [], tail, fins: [finL, finR], woolCoat: null, aquatic: true };
+  }
+
+  if (type === 'dolphin') {
+    const blueMat  = new THREE.MeshLambertMaterial({ color: '#38bdf8' });
+    const darkMat  = new THREE.MeshLambertMaterial({ color: '#0284c7' });
+    const bellyMat = new THREE.MeshLambertMaterial({ color: '#f0f9ff' });
+    const eyeMat   = new THREE.MeshLambertMaterial({ color: '#0f172a' });
+
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.44, 1.15), blueMat);
+    body.position.set(0, 0.34, 0);
+    const belly = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.12, 1.02), bellyMat);
+    belly.position.set(0, 0.14, -0.02);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.36, 0.42), blueMat);
+    head.position.set(0, 0.34, -0.72);
+    const snout = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.14, 0.34), darkMat);
+    snout.position.set(0, 0.26, -1.04);
+    const dorsal = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.28, 0.32), darkMat);
+    dorsal.position.set(0, 0.64, 0.08);
+    dorsal.rotation.x = -0.3;
+    const tailStem = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.22, 0.46), blueMat);
+    tailStem.position.set(0, 0.32, 0.78);
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.08, 0.28), darkMat);
+    tail.position.set(0, 0.32, 1.06);
+    const finL = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.07, 0.24), darkMat);
+    finL.position.set(-0.38, 0.22, -0.18);
+    finL.rotation.z = 0.25;
+    const finR = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.07, 0.24), darkMat);
+    finR.position.set(0.38, 0.22, -0.18);
+    finR.rotation.z = -0.25;
+    for (const side of [-1, 1]) {
+      const eye = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.08, 0.08), eyeMat);
+      eye.position.set(side * 0.23, 0.38, -0.76);
+      group.add(eye);
+    }
+    group.add(body, belly, head, snout, dorsal, tailStem, tail, finL, finR);
+    return { group, legs: [], tail, fins: [finL, finR], woolCoat: null, aquatic: true, isDolphin: true };
+  }
+
   let bodyCol = '#f9a8d4', headCol = '#f9a8d4', legCol = '#f472b6';
   let bodySize = [0.65, 0.52, 0.95], legH = 0.35;
 
@@ -157,10 +225,26 @@ export class AnimalRenderer {
   update(dt) {
     const f = Math.min(1, dt * 8);
     for (const entry of this.map.values()) {
-      const dist = entry.mesh.group.position.distanceTo(entry.targetPos);
-      entry.mesh.group.position.lerp(entry.targetPos, f);
-      entry.mesh.group.rotation.y = entry.targetYaw;
-      if (dist > 0.02) {
+      const grp = entry.mesh.group;
+      const dist = grp.position.distanceTo(entry.targetPos);
+      grp.position.lerp(entry.targetPos, f);
+      let dyaw = entry.targetYaw - grp.rotation.y;
+      while (dyaw > Math.PI) dyaw -= Math.PI * 2;
+      while (dyaw < -Math.PI) dyaw += Math.PI * 2;
+      grp.rotation.y += dyaw * f;
+
+      if (entry.mesh.aquatic) {
+        entry.phase += dt * (entry.mesh.isDolphin ? 7.5 : 10.5);
+        if (entry.mesh.tail) {
+          if (entry.mesh.isDolphin) entry.mesh.tail.rotation.x = Math.sin(entry.phase) * 0.42;
+          else entry.mesh.tail.rotation.y = Math.sin(entry.phase) * 0.55;
+        }
+        if (entry.mesh.fins) {
+          const fw = Math.sin(entry.phase * 0.9) * 0.25;
+          if (entry.mesh.fins[0]) entry.mesh.fins[0].rotation.z = 0.2 + fw;
+          if (entry.mesh.fins[1]) entry.mesh.fins[1].rotation.z = -0.2 - fw;
+        }
+      } else if (dist > 0.02) {
         entry.phase += dt * 11;
         entry.mesh.legs.forEach((l, i) => {
           l.rotation.x = Math.sin(entry.phase + (i % 2 ? Math.PI : 0)) * 0.45;

@@ -1,17 +1,17 @@
 import * as THREE from '../vendor/three/three.module.min.js';
-import { TextureLibrary } from './textures.js?v=20270101a';
-import { WorldRenderer } from './worldRenderer.js?v=20270101a';
+import { TextureLibrary } from './textures.js?v=20270101b';
+import { WorldRenderer } from './worldRenderer.js?v=20270101b';
 import { RemotePlayers, createAvatarRig, applySkinToRig, setRigHeldItem } from './players.js?v=20261205h';
 import { FirstPersonHand } from './heldItem.js?v=20261205h';
 import { BlueprintProjector } from './blueprint.js';
 import { RegionVisualizer } from './regions.js';
 import { SkySystem } from './sky.js?v=20261228a';
 import { SoundEngine } from './sound.js?v=20261205a';
-import { AnimalRenderer } from './animals.js';
+import { AnimalRenderer } from './animals.js?v=20270101b';
 import { MonsterRenderer } from './monsters.js?v=20270101a';
 import { WorldExtras } from './worldExtras.js?v=20261228b';
 import { TouchControls } from './touchControls.js?v=20261128b';
-import { GameUI } from './ui.js?v=20261228a';
+import { GameUI } from './ui.js?v=20270101b';
 import { getBiomeAt, getBiomeLabel } from '../shared/terrainGen.js';
 
 // Global contextmenu suppression (fixes right-click browser menu when opening chests/furnaces!)
@@ -1552,6 +1552,13 @@ function handleServerMessage(msg) {
           sound.playPlace(catalog[msg.block]?.sound || 'wood', { x: msg.x + 0.5, y: msg.y + 0.5, z: msg.z + 0.5 });
         }
         worldRenderer.setBlock(msg.x, msg.y, msg.z, msg.block, msg.facing);
+        if (msg.block !== 'sign' && msg.block !== 'sign_fixed') {
+          const sk = `${msg.x},${msg.y},${msg.z}`;
+          if (currentSigns[sk]) {
+            delete currentSigns[sk];
+            worldExtras.syncSigns(currentSigns);
+          }
+        }
         if (projector?.activeBlueprint) projector.refresh();
       }
       break;
@@ -1568,6 +1575,14 @@ function handleServerMessage(msg) {
           }
         }
         worldRenderer.applyBatch(msg.changes);
+        let removedSign = false;
+        for (const c of msg.changes) {
+          if (c.block !== 'sign' && c.block !== 'sign_fixed') {
+            const sk = `${c.x},${c.y},${c.z}`;
+            if (currentSigns[sk]) { delete currentSigns[sk]; removedSign = true; }
+          }
+        }
+        if (removedSign) worldExtras.syncSigns(currentSigns);
         if (projector?.activeBlueprint) projector.refresh();
       }
       break;

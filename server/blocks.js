@@ -147,7 +147,20 @@ export const BLOCKS = {
   escalator_up:      { numId: 116,id: 'escalator_up',      name: '🔼 상행 에스컬레이터',   transparent: true,  solid: true,  hardness: 0.8,  preferredTool: 'pickaxe', minTier: 0, drop: 'escalator_up',       sound: 'stone', stackable: 32, category: '기차' },
   escalator_down:    { numId: 117,id: 'escalator_down',    name: '🔽 하행 에스컬레이터',   transparent: true,  solid: true,  hardness: 0.8,  preferredTool: 'pickaxe', minTier: 0, drop: 'escalator_down',     sound: 'stone', stackable: 32, category: '기차' },
   warp_beacon:       { numId: 118,id: 'warp_beacon',       name: '🧭 워프 비컨 (관리자)', transparent: true,  solid: false, hardness: 0.3,  preferredTool: null,      minTier: 0, drop: 'warp_beacon',        sound: 'glass', stackable: 64, category: '관리자' },
-  weed:              { numId: 119,id: 'weed',              name: '🌿 잡초',               transparent: true,  solid: false, hardness: 0.08, preferredTool: null,      minTier: 0, drop: null,                 sound: 'dirt',  stackable: 64, category: '자연' }
+  weed:              { numId: 119,id: 'weed',              name: '🌿 잡초',               transparent: true,  solid: false, hardness: 0.08, preferredTool: null,      minTier: 0, drop: null,                 sound: 'dirt',  stackable: 64, category: '자연' },
+  // Underwater Flora (numId 120..122)
+  seaweed:           { numId: 120,id: 'seaweed',           name: '🌿 수초',               transparent: true,  solid: false, hardness: 0.15, preferredTool: null,      minTier: 0, drop: 'seaweed',            sound: 'dirt',  stackable: 64, category: '자연' },
+  coral_pink:        { numId: 121,id: 'coral_pink',        name: '🪸 분홍 산호',          transparent: true,  solid: false, hardness: 0.25, preferredTool: null,      minTier: 0, drop: 'coral_pink',         sound: 'stone', stackable: 64, category: '자연' },
+  coral_blue:        { numId: 122,id: 'coral_blue',        name: '🪸 하늘 산호',          transparent: true,  solid: false, hardness: 0.25, preferredTool: null,      minTier: 0, drop: 'coral_blue',         sound: 'stone', stackable: 64, category: '자연' },
+  // Home Decor & Interior Props (numId 123..130)
+  furn_aquarium:     { numId: 123,id: 'furn_aquarium',     name: '🐠 어항',               transparent: true,  solid: true,  hardness: 0.5,  preferredTool: null,      minTier: 0, drop: 'furn_aquarium',      sound: 'glass', stackable: 16, category: '센터가구' },
+  furn_broom:        { numId: 124,id: 'furn_broom',        name: '🧹 빗자루',             transparent: true,  solid: false, hardness: 0.25, preferredTool: null,      minTier: 0, drop: 'furn_broom',         sound: 'wood',  stackable: 16, category: '센터가구' },
+  furn_bookshelf:    { numId: 125,id: 'furn_bookshelf',    name: '📚 책장',               transparent: false, solid: true,  hardness: 0.8,  preferredTool: 'axe',     minTier: 0, drop: 'furn_bookshelf',     sound: 'wood',  stackable: 16, category: '센터가구' },
+  furn_wall_clock:   { numId: 126,id: 'furn_wall_clock',   name: '🕰️ 벽시계',             transparent: true,  solid: false, hardness: 0.25, preferredTool: null,      minTier: 0, drop: 'furn_wall_clock',    sound: 'wood',  stackable: 16, category: '센터가구' },
+  furn_floor_lamp:   { numId: 127,id: 'furn_floor_lamp',   name: '🛋️ 스탠드 조명',        transparent: true,  solid: true,  hardness: 0.4,  preferredTool: null,      minTier: 0, drop: 'furn_floor_lamp',    sound: 'glass', stackable: 16, category: '센터가구' },
+  furn_cushion:      { numId: 128,id: 'furn_cushion',      name: '🧸 쿠션 방석',          transparent: true,  solid: false, hardness: 0.25, preferredTool: null,      minTier: 0, drop: 'furn_cushion',       sound: 'dirt',  stackable: 16, category: '센터가구' },
+  furn_flower_vase:  { numId: 129,id: 'furn_flower_vase',  name: '💐 꽃병',               transparent: true,  solid: false, hardness: 0.25, preferredTool: null,      minTier: 0, drop: 'furn_flower_vase',   sound: 'glass', stackable: 16, category: '센터가구' },
+  furn_home_fridge:  { numId: 130,id: 'furn_home_fridge',  name: '🧊 가정용 냉장고',      transparent: true,  solid: true,  hardness: 0.9,  preferredTool: 'pickaxe', minTier: 0, drop: 'furn_home_fridge',   sound: 'stone', stackable: 16, category: '센터가구' }
 };
 
 export const RAIL_IDS = [

@@ -1484,3 +1484,36 @@ export function stampJobVillageIntoSandbox(store, origin = SANDBOX_JOB_VILLAGE_O
   store.saveNow('signs');
   return { placed };
 }
+
+// Sparsely populate natural underwater seabeds (lakes, rivers, ocean) with seaweed & pink/blue coral!
+export function stampOceanFloraIntoSandbox(store) {
+  let placed = 0;
+  let seed = 20270101;
+  const rand = () => {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let x = -160; x <= 160; x += 2) {
+    for (let z = -160; z <= 160; z += 2) {
+      if (rand() > 0.14) continue; // Sparse & natural ("듬성듬성")
+      const bx = x + (rand() < 0.5 ? 0 : 1);
+      const bz = z + (rand() < 0.5 ? 0 : 1);
+      if (!store.inBounds(bx, 33, bz)) continue;
+      if (store.getBlock(bx, 33, bz) !== 'water') continue;
+      // Find seabed directly below water column
+      for (let y = 32; y >= 24; y--) {
+        const cur = store.getBlock(bx, y, bz);
+        const below = store.getBlock(bx, y - 1, bz);
+        if (cur === 'water' && (below === 'sand' || below === 'dirt' || below === 'stone' || below === 'cobble')) {
+          const r = rand();
+          const flora = r < 0.55 ? 'seaweed' : (r < 0.80 ? 'coral_pink' : 'coral_blue');
+          store.setBlock(bx, y, bz, flora, 'OceanFlora');
+          placed++;
+          break;
+        }
+      }
+    }
+  }
+  store.saveNow('world');
+  return { placed };
+}

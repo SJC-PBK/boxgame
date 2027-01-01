@@ -172,6 +172,162 @@ function drawBlockFace(blockId, face) {
         ctx.fillRect(11, 7, 1, 2);
         break;
       }
+      case 'seaweed': {
+        // Lush swaying underwater kelp / seaweed strands
+        ctx.fillStyle = '#047857';
+        ctx.fillRect(4, 5, 2, 11);
+        ctx.fillRect(10, 3, 2, 13);
+        ctx.fillStyle = '#10b981';
+        ctx.fillRect(3, 3, 2, 6);
+        ctx.fillRect(5, 8, 2, 5);
+        ctx.fillRect(9, 2, 2, 7);
+        ctx.fillRect(11, 7, 2, 6);
+        ctx.fillStyle = '#34d399';
+        ctx.fillRect(7, 6, 2, 10);
+        ctx.fillRect(6, 4, 2, 4);
+        ctx.fillRect(10, 1, 2, 3);
+        break;
+      }
+      case 'coral_pink': {
+        // Vibrant coral-pink reef branches
+        ctx.fillStyle = '#be185d';
+        ctx.fillRect(6, 11, 4, 5);
+        ctx.fillStyle = '#f43f5e';
+        ctx.fillRect(3, 6, 3, 7);
+        ctx.fillRect(7, 4, 3, 9);
+        ctx.fillRect(11, 7, 3, 6);
+        ctx.fillStyle = '#fda4af';
+        ctx.fillRect(2, 4, 3, 3);
+        ctx.fillRect(7, 2, 3, 3);
+        ctx.fillRect(11, 5, 3, 3);
+        ctx.fillRect(5, 9, 2, 2);
+        break;
+      }
+      case 'coral_blue': {
+        // Bright aqua-cyan reef coral branches
+        ctx.fillStyle = '#0369a1';
+        ctx.fillRect(6, 11, 4, 5);
+        ctx.fillStyle = '#06b6d4';
+        ctx.fillRect(2, 7, 3, 6);
+        ctx.fillRect(6, 4, 4, 9);
+        ctx.fillRect(11, 6, 3, 7);
+        ctx.fillStyle = '#67e8f9';
+        ctx.fillRect(2, 5, 3, 3);
+        ctx.fillRect(7, 2, 2, 3);
+        ctx.fillRect(11, 4, 3, 3);
+        break;
+      }
+      case 'furn_aquarium': {
+        // Glass fish tank with bright cyan water, orange goldfish & green plant!
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, 16, 16);
+        ctx.fillStyle = '#0284c7';
+        ctx.fillRect(1, 2, 14, 11);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(2, 3, 12, 7);
+        ctx.fillStyle = '#fde68a';
+        ctx.fillRect(1, 11, 14, 2); // sandy bottom
+        ctx.fillStyle = '#22c55e';
+        ctx.fillRect(3, 7, 2, 4);
+        ctx.fillRect(11, 8, 2, 3);
+        ctx.fillStyle = '#fb923c';
+        ctx.fillRect(6, 5, 4, 3); // cute goldfish!
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(6, 6, 1, 1);
+        break;
+      }
+      case 'furn_broom': {
+        // Wooden broom handle + golden straw bristles
+        ctx.fillStyle = '#92400e';
+        ctx.fillRect(7, 1, 2, 9);
+        ctx.fillStyle = '#b45309';
+        ctx.fillRect(5, 9, 6, 2);
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(4, 11, 8, 5);
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(5, 11, 2, 4);
+        ctx.fillRect(9, 11, 2, 4);
+        break;
+      }
+      case 'furn_bookshelf': {
+        // Warm oak frame with colorful books on 2 shelves
+        ctx.fillStyle = '#92400e';
+        ctx.fillRect(0, 0, 16, 16);
+        ctx.fillStyle = '#451a03';
+        ctx.fillRect(1, 2, 14, 5);
+        ctx.fillRect(1, 9, 14, 5);
+        const bookCols = ['#ef4444', '#3b82f6', '#22c55e', '#f59e0b', '#a855f7', '#ec4899', '#06b6d4'];
+        for (let i = 0; i < 6; i++) {
+          ctx.fillStyle = bookCols[i % bookCols.length];
+          ctx.fillRect(2 + i * 2, 2, 2, 5);
+          ctx.fillStyle = bookCols[(i + 3) % bookCols.length];
+          ctx.fillRect(2 + i * 2, 9, 2, 5);
+        }
+        break;
+      }
+      case 'furn_wall_clock': {
+        // Classic wall clock face with hands
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(2, 2, 12, 12);
+        ctx.fillStyle = '#fffbeb';
+        ctx.fillRect(3, 3, 10, 10);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(7, 4, 2, 5);
+        ctx.fillRect(7, 7, 4, 2);
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(7, 7, 2, 2);
+        break;
+      }
+      case 'furn_floor_lamp': {
+        // Warm glowing floor lamp shade + slim dark pole
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(3, 1, 10, 6);
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(4, 2, 8, 4);
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(7, 7, 2, 7);
+        ctx.fillRect(5, 14, 6, 2);
+        break;
+      }
+      case 'furn_cushion': {
+        // Soft pastel pink/mint floor cushion
+        ctx.fillStyle = '#f472b6';
+        ctx.fillRect(2, 4, 12, 9);
+        ctx.fillStyle = '#fbcfe8';
+        ctx.fillRect(3, 5, 10, 7);
+        ctx.fillStyle = '#ec4899';
+        ctx.fillRect(7, 7, 2, 2);
+        break;
+      }
+      case 'furn_flower_vase': {
+        // Ceramic sky-blue vase with colorful flowers
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(5, 9, 6, 7);
+        ctx.fillStyle = '#bae6fd';
+        ctx.fillRect(6, 10, 2, 4);
+        ctx.fillStyle = '#16a34a';
+        ctx.fillRect(7, 5, 2, 5);
+        ctx.fillStyle = '#f43f5e';
+        ctx.fillRect(4, 3, 3, 3);
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(7, 2, 3, 3);
+        ctx.fillStyle = '#c084fc';
+        ctx.fillRect(10, 4, 3, 3);
+        break;
+      }
+      case 'furn_home_fridge': {
+        // Sleek white-silver refrigerator with freezer & handles
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(2, 0, 12, 16);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(3, 1, 10, 5);
+        ctx.fillRect(3, 7, 10, 8);
+        ctx.fillStyle = '#64748b';
+        ctx.fillRect(2, 6, 12, 1);
+        ctx.fillRect(11, 2, 1, 3);
+        ctx.fillRect(11, 8, 1, 4);
+        break;
+      }
       case 'brick': {
         ctx.fillStyle = '#c8c2b8';
         ctx.fillRect(0, 0, 16, 16);
@@ -1909,7 +2065,7 @@ export class TextureLibrary {
           }, 32);
           this.icons[def.id] = ic.toDataURL();
           this.itemTextures[def.id] = toTexture(ic);
-        } else if (def.id === 'redstone_wire' || def.id === 'fuse' || def.id === 'sapling' || def.id === 'weed') {
+        } else if (def.id === 'redstone_wire' || def.id === 'fuse' || def.id === 'sapling' || def.id === 'weed' || def.id === 'seaweed' || def.id === 'coral_pink' || def.id === 'coral_blue' || def.id === 'furn_broom' || def.id === 'furn_flower_vase' || def.id === 'furn_wall_clock') {
           const ic = makeCanvas((ctx) => {
             ctx.imageSmoothingEnabled = false;
             ctx.drawImage(sideC, 0, 0, 32, 32);
@@ -1921,7 +2077,7 @@ export class TextureLibrary {
         }
 
         const isTransparent = !!def.transparent;
-        const isCross = def.id === 'sapling' || def.id === 'weed' || def.id.startsWith('wheat_') || def.id === 'ladder' || def.id === 'sign' || def.id === 'fuse' || def.id === 'redstone_wire';
+        const isCross = def.id === 'sapling' || def.id === 'weed' || def.id === 'seaweed' || def.id === 'coral_pink' || def.id === 'coral_blue' || def.id.startsWith('wheat_') || def.id === 'ladder' || def.id === 'sign' || def.id === 'fuse' || def.id === 'redstone_wire';
         const isDoor = def.id.startsWith('door_');
         const isStair = def.id.startsWith('stairs_');
         const opts = {

@@ -17,7 +17,7 @@ import { TrainManager, isRailBlock } from './trains.js';
 import { createJobVillageWorld } from './jobWorld.js';
 import { createCenterWorld } from './centerWorld.js';
 import {
-  stampCenterIntoSandbox, stampVillaIntoSandbox, propagateVillaFrom402, stampSampleTrainLoop, stampCelesvilleIntoSandbox, applyCelesvilleElevatorAnd3FUpdate, alignCelesvilleExteriorTo3F, getSandboxCenterPylon, stampJobVillageIntoSandbox,
+  stampCenterIntoSandbox, stampVillaIntoSandbox, propagateVillaFrom402, stampSampleTrainLoop, stampCelesvilleIntoSandbox, applyCelesvilleElevatorAnd3FUpdate, alignCelesvilleExteriorTo3F, getSandboxCenterPylon, stampJobVillageIntoSandbox, stampOceanFloraIntoSandbox,
   SANDBOX_CENTER_ORIGIN, SANDBOX_VILLA_ORIGIN, SANDBOX_VILLA_BOUNDS, SANDBOX_CELESVILLE_ORIGIN, SANDBOX_JOB_VILLAGE_ORIGIN
 } from './sandboxBuilds.js';
 import {
@@ -131,7 +131,7 @@ const DEFAULT_WARP_BEACONS = [
   { x: 188, y: 39, z: 115, name: '🚒 행복소방서' }
 ];
 
-const SANDBOX_BUILD_VERSION = 'v15-center-reset-jobvillage';
+const SANDBOX_BUILD_VERSION = 'v16-ocean-flora';
 if (store.config.sandboxBuildVersion !== SANDBOX_BUILD_VERSION) {
   const prevVer = store.config.sandboxBuildVersion;
   if (!prevVer) {
@@ -141,33 +141,35 @@ if (store.config.sandboxBuildVersion !== SANDBOX_BUILD_VERSION) {
     console.log(`[SandboxBuilds] Stamped 5F Semi-Basement Villa: ${resV.placed} blocks.`);
     stampSampleTrainLoop(store, trains);
   }
-  if (!['v6-celesville-mirror-elev', 'v7-seoul-subway-2stations', 'v8-police-fire-helipads', 'v9-subway-fix-warp-beacons', 'v10-emergency-stairs-jail', 'v11-fire-stairs-open', 'v12-celesville-elev-58-37-48', 'v13-fix-cityville-beacon', 'v14-celesville-exterior-align'].includes(prevVer)) {
+  if (!['v6-celesville-mirror-elev', 'v7-seoul-subway-2stations', 'v8-police-fire-helipads', 'v9-subway-fix-warp-beacons', 'v10-emergency-stairs-jail', 'v11-fire-stairs-open', 'v12-celesville-elev-58-37-48', 'v13-fix-cityville-beacon', 'v14-celesville-exterior-align', 'v15-center-reset-jobvillage'].includes(prevVer)) {
     const resApt = stampCelesvilleIntoSandbox(store, SANDBOX_CELESVILLE_ORIGIN);
     console.log(`[SandboxBuilds] Stamped 10F Woojin Celesville Apt at (${SANDBOX_CELESVILLE_ORIGIN.x}, ${SANDBOX_CELESVILLE_ORIGIN.y}, ${SANDBOX_CELESVILLE_ORIGIN.z}): ${resApt.placed} blocks.`);
   }
-  if (!['v9-subway-fix-warp-beacons', 'v10-emergency-stairs-jail', 'v11-fire-stairs-open', 'v12-celesville-elev-58-37-48', 'v13-fix-cityville-beacon', 'v14-celesville-exterior-align'].includes(prevVer)) {
+  if (!['v9-subway-fix-warp-beacons', 'v10-emergency-stairs-jail', 'v11-fire-stairs-open', 'v12-celesville-elev-58-37-48', 'v13-fix-cityville-beacon', 'v14-celesville-exterior-align', 'v15-center-reset-jobvillage'].includes(prevVer)) {
     const subCount = stampSubwaySystem(store);
     console.log(`[SubwaySystem] Re-stamped 2 underground Seoul Metro stations (entrance pit fixed): ${subCount} blocks.`);
   }
-  if (!['v10-emergency-stairs-jail', 'v11-fire-stairs-open', 'v12-celesville-elev-58-37-48', 'v13-fix-cityville-beacon', 'v14-celesville-exterior-align'].includes(prevVer)) {
+  if (!['v10-emergency-stairs-jail', 'v11-fire-stairs-open', 'v12-celesville-elev-58-37-48', 'v13-fix-cityville-beacon', 'v14-celesville-exterior-align', 'v15-center-reset-jobvillage'].includes(prevVer)) {
     const emgCount = stampEmergencyBuildings(store);
     console.log(`[EmergencyBuildings] Stamped Police & Fire Stations: ${emgCount} blocks.`);
   }
-  if (!['v12-celesville-elev-58-37-48', 'v13-fix-cityville-beacon', 'v14-celesville-exterior-align'].includes(prevVer)) {
+  if (!['v12-celesville-elev-58-37-48', 'v13-fix-cityville-beacon', 'v14-celesville-exterior-align', 'v15-center-reset-jobvillage'].includes(prevVer)) {
     const celUpdated = applyCelesvilleElevatorAnd3FUpdate(store);
     console.log(`[CelesvilleUpdate] Moved elevator to (58,37,48) & rotated 3F (Left=301호, Right=302호): ${celUpdated} blocks.`);
   }
-  if (prevVer !== 'v14-celesville-exterior-align') {
+  if (!['v14-celesville-exterior-align', 'v15-center-reset-jobvillage'].includes(prevVer)) {
     const extCount = alignCelesvilleExteriorTo3F(store);
     console.log(`[CelesvilleExterior] Aligned 4F..10F & Rooftop to 3F footprint (1F..3F untouched): ${extCount} blocks.`);
   }
-  // v15: Reset Happiness Plus Center structure (restoring elevator & hydrants) + stamp Job Village beside it!
-  if (prevVer) {
+  if (prevVer && prevVer !== 'v15-center-reset-jobvillage') {
     const resC = stampCenterIntoSandbox(store, SANDBOX_CENTER_ORIGIN);
     console.log(`[SandboxBuilds] Reset Happiness Plus Center (${resC.sourceLabel}, 180° rotated): ${resC.placed} blocks.`);
+    const resJob = stampJobVillageIntoSandbox(store, SANDBOX_JOB_VILLAGE_ORIGIN);
+    console.log(`[SandboxBuilds] Stamped Job Village beside Happiness Plus Center at (${SANDBOX_JOB_VILLAGE_ORIGIN.x}, ${SANDBOX_JOB_VILLAGE_ORIGIN.y}, ${SANDBOX_JOB_VILLAGE_ORIGIN.z}): ${resJob.placed} blocks.`);
   }
-  const resJob = stampJobVillageIntoSandbox(store, SANDBOX_JOB_VILLAGE_ORIGIN);
-  console.log(`[SandboxBuilds] Stamped Job Village beside Happiness Plus Center at (${SANDBOX_JOB_VILLAGE_ORIGIN.x}, ${SANDBOX_JOB_VILLAGE_ORIGIN.y}, ${SANDBOX_JOB_VILLAGE_ORIGIN.z}): ${resJob.placed} blocks.`);
+  // v16: Sparsely populate natural underwater seabeds with seaweed & coral
+  const resFlora = stampOceanFloraIntoSandbox(store);
+  console.log(`[OceanFlora] Stamped sparse underwater seaweed & coral: ${resFlora.placed} blocks.`);
   // Ensure invisible admin-only Warp Beacons are present at all major landmarks
   for (const wb of DEFAULT_WARP_BEACONS) {
     store.setBlock(wb.x, wb.y, wb.z, 'warp_beacon', 'System');
@@ -175,6 +177,22 @@ if (store.config.sandboxBuildVersion !== SANDBOX_BUILD_VERSION) {
   }
   store.config.sandboxBuildVersion = SANDBOX_BUILD_VERSION;
   store.saveNow('config');
+}
+
+// Purge any orphaned sign entries whose underlying sign / sign_fixed block was already removed
+{
+  let purgedSigns = 0;
+  for (const [k, s] of Object.entries(store.signs || {})) {
+    const blk = store.getBlock(s.x, s.y, s.z);
+    if (blk !== 'sign' && blk !== 'sign_fixed') {
+      delete store.signs[k];
+      purgedSigns++;
+    }
+  }
+  if (purgedSigns > 0) {
+    store.saveNow('signs');
+    console.log(`[SignsCleanup] Removed ${purgedSigns} orphaned sign entries.`);
+  }
 }
 
 // Automated 6-car Seoul Metro Line-2 Train & PSD Controller (2-minute cycle)

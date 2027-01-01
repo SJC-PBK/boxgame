@@ -1216,6 +1216,8 @@ export class GameUI {
         'ladder', 'lamp', 'torch', 'sign', 'sign_fixed'
       ],
       가구: [
+        'furn_aquarium', 'furn_broom', 'furn_bookshelf', 'furn_wall_clock',
+        'furn_floor_lamp', 'furn_cushion', 'furn_flower_vase', 'furn_home_fridge',
         'furn_office_desk', 'furn_office_chair', 'furn_white_table', 'furn_partition', 'furn_cabinet',
         'furn_potted_plant', 'furn_cafe_table', 'furn_sofa', 'furn_tv_screen', 'furn_ceiling_ac',
         'furn_toilet_closed', 'furn_urinal', 'fire_hydrant', 'bed', 'chest', 'furnace'
@@ -1238,6 +1240,7 @@ export class GameUI {
       ],
       특수: [
         ...(this.isAdmin ? ['protect_beacon', 'stealth_beacon', 'npc_beacon', 'warp_beacon'] : []),
+        'seaweed', 'coral_pink', 'coral_blue',
         'tnt', 'flatten_bomb', 'fill_bomb', 'water_bomb', 'fuse', 'detonator',
         'portal', 'jumppad', 'sapling', 'wheat_seeds'
       ]

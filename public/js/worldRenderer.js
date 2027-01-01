@@ -94,6 +94,9 @@ export class WorldRenderer {
     this.crossNums = new Set([
       this.idToNum['sapling'],
       this.idToNum['weed'],
+      this.idToNum['seaweed'],
+      this.idToNum['coral_pink'],
+      this.idToNum['coral_blue'],
       this.idToNum['wheat_1'],
       this.idToNum['wheat_2'],
       this.idToNum['wheat_3'],
@@ -1098,6 +1101,41 @@ export class WorldRenderer {
                 pushSubBox('wool_white', x, y, z, 0.48, 0.18, 0.24, 0.74, 0.34, 0.76, lr, lg, lb, 0.08);
                 pushSubBox('stone', x, y, z, 0.78, 0.92, 0.44, 0.90, 1.0, 0.56, lr, lg, lb, 0.04);
               }
+            } else if (blockId === 'furn_aquarium') {
+              // 3D Glass Fish Tank on dark wooden stand with glowing water & goldfish!
+              pushSubBox('wood', x, y, z, 0.06, 0, 0.12, 0.94, 0.22, 0.88, lr, lg, lb, 0.08);
+              pushSubBox(blockId, x, y, z, 0.08, 0.22, 0.14, 0.92, 0.90, 0.86, Math.min(1.15, lr + 0.22), Math.min(1.15, lg + 0.22), Math.min(1.15, lb + 0.22), 0.02);
+              pushSubBox('stone', x, y, z, 0.06, 0.90, 0.12, 0.94, 0.97, 0.88, lr, lg, lb, 0.04);
+            } else if (blockId === 'furn_broom') {
+              // Cute 3D indoor broom (wooden handle + golden straw head)
+              pushSubBox('wool_yellow', x, y, z, 0.30, 0, 0.42, 0.70, 0.26, 0.58, lr, lg, lb, 0.06);
+              pushSubBox('wood', x, y, z, 0.45, 0.26, 0.45, 0.55, 1.0, 0.55, lr, lg, lb, 0.06);
+            } else if (blockId === 'furn_bookshelf') {
+              // Full cozy bookshelf block
+              pushSubBox(blockId, x, y, z, 0.02, 0, 0.06, 0.98, 1.0, 0.94, lr, lg, lb, 0.06);
+            } else if (blockId === 'furn_wall_clock') {
+              // 4-way wall-mounted classic clock
+              if (fDir === 0) pushSubBox(blockId, x, y, z, 0.18, 0.18, 0.86, 0.82, 0.82, 0.99, lr, lg, lb, 0.04);
+              else if (fDir === 1) pushSubBox(blockId, x, y, z, 0.01, 0.18, 0.18, 0.14, 0.82, 0.82, lr, lg, lb, 0.04);
+              else if (fDir === 2) pushSubBox(blockId, x, y, z, 0.18, 0.18, 0.01, 0.82, 0.82, 0.14, lr, lg, lb, 0.04);
+              else pushSubBox(blockId, x, y, z, 0.86, 0.18, 0.18, 0.99, 0.82, 0.82, lr, lg, lb, 0.04);
+            } else if (blockId === 'furn_floor_lamp') {
+              // Cozy floor stand lamp with glowing warm lampshade!
+              pushSubBox('stone', x, y, z, 0.30, 0, 0.30, 0.70, 0.08, 0.70, lr, lg, lb, 0.08);
+              pushSubBox('stone', x, y, z, 0.45, 0.08, 0.45, 0.55, 0.68, 0.55, lr, lg, lb, 0.08);
+              pushSubBox('lamp', x, y, z, 0.24, 0.66, 0.24, 0.76, 1.0, 0.76, 1.15, 1.12, 0.98, 0.02);
+            } else if (blockId === 'furn_cushion') {
+              // Soft low floor cushion
+              pushSubBox(blockId, x, y, z, 0.12, 0, 0.12, 0.88, 0.24, 0.88, lr, lg, lb, 0.06);
+            } else if (blockId === 'furn_flower_vase') {
+              // Ceramic vase + colorful flower bouquet on top
+              pushSubBox('wool_blue', x, y, z, 0.34, 0, 0.34, 0.66, 0.42, 0.66, lr, lg, lb, 0.06);
+              pushSubBox('leaves', x, y, z, 0.30, 0.42, 0.30, 0.70, 0.64, 0.70, lr, lg, lb, 0.05);
+              pushSubBox('wool_red', x, y, z, 0.28, 0.62, 0.38, 0.48, 0.80, 0.58, lr, lg, lb, 0.04);
+              pushSubBox('wool_yellow', x, y, z, 0.50, 0.64, 0.32, 0.70, 0.84, 0.52, lr, lg, lb, 0.04);
+            } else if (blockId === 'furn_home_fridge') {
+              // Sleek home refrigerator
+              pushSubBox(blockId, x, y, z, 0.08, 0, 0.08, 0.92, 1.0, 0.92, lr, lg, lb, 0.05);
             }
             continue;
           }
