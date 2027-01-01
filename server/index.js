@@ -1301,7 +1301,15 @@ setInterval(() => {
     const p = atk.player;
     p.hp = Math.max(1, (p.hp ?? 20) - atk.damage);
     send(p.ws, { type: 'vitals_update', hp: p.hp, hunger: p.hunger ?? 20 });
-    send(p.ws, { type: 'monster_attack', name: atk.monster.name, damage: atk.damage, hp: p.hp });
+    send(p.ws, {
+      type: 'monster_attack',
+      name: atk.monster.name,
+      damage: atk.damage,
+      hp: p.hp,
+      mx: atk.monster.x,
+      my: atk.monster.y,
+      mz: atk.monster.z
+    });
   }
   if (mTick.changed) {
     broadcast({ type: 'monsters_update', monsters: nightMonsters.serializeAll() }, null, 'sandbox');

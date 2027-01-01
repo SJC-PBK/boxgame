@@ -1559,11 +1559,34 @@ function handleServerMessage(msg) {
       monsterRenderer.syncAll(msg.monsters || []);
       break;
 
-    case 'monster_attack':
-      cameraShake = Math.max(cameraShake, 0.22);
+    case 'monster_attack': {
+      // Knockback ~1 block away from monster's attack direction + cute hop + red hurt flash + impact sparks!
+      if (typeof msg.mx === 'number' && typeof msg.mz === 'number') {
+        const dx = playerPos.x - msg.mx;
+        const dz = playerPos.z - msg.mz;
+        const hLen = Math.hypot(dx, dz);
+        const nx = hLen > 0.05 ? (dx / hLen) : Math.sin(yaw);
+        const nz = hLen > 0.05 ? (dz / hLen) : Math.cos(yaw);
+        playerVel.x = nx * 5.2;
+        playerVel.z = nz * 5.2;
+        playerVel.y = Math.max(playerVel.y, 4.3);
+        onGround = false;
+        if (worldRenderer) {
+          worldRenderer.spawnBreakParticles(msg.mx, (msg.my ?? playerPos.y) + 0.9, msg.mz, 'wool_red', 10);
+        }
+      }
+      cameraShake = Math.max(cameraShake, 0.34);
+      pitch = Math.min(Math.PI / 2 - 0.05, pitch + 0.065);
+      const hf = document.getElementById('hurt-flash');
+      if (hf) {
+        hf.classList.add('active');
+        clearTimeout(window._hurtFlashTimer);
+        window._hurtFlashTimer = setTimeout(() => hf.classList.remove('active'), 110);
+      }
       sound.playHit('stone');
-      ui.toast(`👾 ${msg.name || '몬스터'}에게 공격당했습니다! (-${msg.damage || 1} HP · 남은 체력 ${msg.hp}/20)`, 'warn');
+      ui.toast(`💥 ${msg.name || '몬스터'}에게 밀려났습니다! (-${msg.damage || 1} HP · 남은 체력 ${msg.hp}/20)`, 'warn');
       break;
+    }
 
     case 'event_state':
       if (msg.state) {
