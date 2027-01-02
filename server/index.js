@@ -145,7 +145,28 @@ const DEFAULT_WARP_BEACONS = [
   { x: 7,    y: 37, z: 22,   yaw: Math.PI / 2, name: '🚇 9호선 중앙광장역' }
 ];
 
-const SANDBOX_BUILD_VERSION = 'v19-line2-line9-transfer';
+const SANDBOX_BUILD_VERSION = 'v20-landmark-protect-beacons';
+const DEFAULT_PROTECTED_LANDMARKS = [
+  { id: 'sys-lotte',    name: '🗼 롯데월드타워 보호',       minX: -14,  maxX: 14,   minY: 32, maxY: 95, minZ: 138,  maxZ: 170, beacon: [2, 37, 138] },
+  { id: 'sys-stadium',  name: '🏟️ 서울월드컵경기장 보호',   minX: -172, maxX: -128, minY: 32, maxY: 56, minZ: 138,  maxZ: 173, beacon: [-148, 37, 138] },
+  { id: 'sys-gwang',    name: '🏯 경복궁 광화문 보호',      minX: -156, maxX: -124, minY: 32, maxY: 58, minZ: -92,  maxZ: -66, beacon: [-138, 37, -68] },
+  { id: 'sys-namsan',   name: '🗼 N서울타워 보호',          minX: -15,  maxX: 15,   minY: 32, maxY: 95, minZ: -125, maxZ: -95, beacon: [2, 37, -94] },
+  { id: 'sys-center',   name: '🏫 행복플러스센터 보호',     minX: -115, maxX: -47,  minY: 30, maxY: 80, minZ: 78,   maxZ: 110, beacon: [-46, 35, 92] },
+  { id: 'sys-job',      name: '💼 직업체험마을 보호',       minX: -95,  maxX: -61,  minY: 31, maxY: 52, minZ: 42,   maxZ: 74,  beacon: [-76, 36, 66] },
+  { id: 'sys-police',   name: '🚓 행복경찰서 보호',         minX: 105,  maxX: 135,  minY: 35, maxY: 60, minZ: 91,   maxZ: 114, beacon: [123, 39, 115] },
+  { id: 'sys-fire',     name: '🚒 행복소방서 보호',         minX: 165,  maxX: 201,  minY: 35, maxY: 60, minZ: 91,   maxZ: 114, beacon: [190, 39, 115] },
+  { id: 'sys-celes',    name: '🏢 우진셀레스빌 보호',       minX: 39,   maxX: 77,   minY: 33, maxY: 90, minZ: 31,   maxZ: 58,  beacon: [60, 37, 26] },
+  { id: 'sys-cityville',name: '🏠 삼성시티빌 보호',         minX: -80,  maxX: -42,  minY: 30, maxY: 64, minZ: -66,  maxZ: -24, beacon: [-50, 37, -46] },
+  { id: 'sys-sub-l9',   name: '🚇 9호선 지하철(6개역) 보호',minX: -154, maxX: 10,   minY: 12, maxY: 19, minZ: -85,  maxZ: 160, beacon: [7, 37, 24] },
+  { id: 'sys-sub-tr',   name: '🚇 2↔9호선 환승통로 보호',   minX: -6,   maxX: 103,  minY: 12, maxY: 26, minZ: -80,  maxZ: -70, beacon: [112, 37, -61] },
+  // 9호선 지상 출입구 캐노피 6곳 보호
+  { id: 'sys-l9-e1', name: '🚇 9호선 광화문역 출입구',      minX: -138, maxX: -132, minY: 13, maxY: 41, minZ: -76, maxZ: -70 },
+  { id: 'sys-l9-e2', name: '🚇 9호선 N서울타워역 출입구',   minX: -15,  maxX: -9,   minY: 13, maxY: 41, minZ: -76, maxZ: -70 },
+  { id: 'sys-l9-e3', name: '🚇 9호선 중앙광장역 출입구',    minX: 4,    maxX: 10,   minY: 13, maxY: 41, minZ: 19,  maxZ: 25 },
+  { id: 'sys-l9-e4', name: '🚇 9호선 롯데타워역 출입구',    minX: -15,  maxX: -9,   minY: 13, maxY: 41, minZ: 145, maxZ: 151 },
+  { id: 'sys-l9-e5', name: '🚇 9호선 행복센터역 출입구',    minX: -78,  maxX: -72,  minY: 13, maxY: 41, minZ: 145, maxZ: 151 },
+  { id: 'sys-l9-e6', name: '🚇 9호선 월드컵경기장역 출입구',minX: -141, maxX: -135, minY: 13, maxY: 41, minZ: 145, maxZ: 151 }
+];
 if (store.config.sandboxBuildVersion !== SANDBOX_BUILD_VERSION) {
   const prevVer = store.config.sandboxBuildVersion;
   if (!prevVer) {
@@ -155,45 +176,72 @@ if (store.config.sandboxBuildVersion !== SANDBOX_BUILD_VERSION) {
     console.log(`[SandboxBuilds] Stamped 5F Semi-Basement Villa: ${resV.placed} blocks.`);
     stampSampleTrainLoop(store, trains);
   }
-  if (!['v6-celesville-mirror-elev', 'v7-seoul-subway-2stations', 'v8-police-fire-helipads', 'v9-subway-fix-warp-beacons', 'v10-emergency-stairs-jail', 'v11-fire-stairs-open', 'v12-celesville-elev-58-37-48', 'v13-fix-cityville-beacon', 'v14-celesville-exterior-align', 'v15-center-reset-jobvillage', 'v16-ocean-flora', 'v17-seoul-landmarks-l9'].includes(prevVer)) {
+  const isAtLeast = (ver) => ['v18-warp-beacons-safe', 'v19-line2-line9-transfer'].includes(prevVer) || ver.includes(prevVer);
+  if (!isAtLeast(['v6-celesville-mirror-elev', 'v7-seoul-subway-2stations', 'v8-police-fire-helipads', 'v9-subway-fix-warp-beacons', 'v10-emergency-stairs-jail', 'v11-fire-stairs-open', 'v12-celesville-elev-58-37-48', 'v13-fix-cityville-beacon', 'v14-celesville-exterior-align', 'v15-center-reset-jobvillage', 'v16-ocean-flora', 'v17-seoul-landmarks-l9'])) {
     const resApt = stampCelesvilleIntoSandbox(store, SANDBOX_CELESVILLE_ORIGIN);
     console.log(`[SandboxBuilds] Stamped 10F Woojin Celesville Apt at (${SANDBOX_CELESVILLE_ORIGIN.x}, ${SANDBOX_CELESVILLE_ORIGIN.y}, ${SANDBOX_CELESVILLE_ORIGIN.z}): ${resApt.placed} blocks.`);
   }
-  if (!['v9-subway-fix-warp-beacons', 'v10-emergency-stairs-jail', 'v11-fire-stairs-open', 'v12-celesville-elev-58-37-48', 'v13-fix-cityville-beacon', 'v14-celesville-exterior-align', 'v15-center-reset-jobvillage', 'v16-ocean-flora', 'v17-seoul-landmarks-l9'].includes(prevVer)) {
+  if (!isAtLeast(['v9-subway-fix-warp-beacons', 'v10-emergency-stairs-jail', 'v11-fire-stairs-open', 'v12-celesville-elev-58-37-48', 'v13-fix-cityville-beacon', 'v14-celesville-exterior-align', 'v15-center-reset-jobvillage', 'v16-ocean-flora', 'v17-seoul-landmarks-l9'])) {
     const subCount = stampSubwaySystem(store);
     console.log(`[SubwaySystem] Re-stamped 2 underground Seoul Metro stations (entrance pit fixed): ${subCount} blocks.`);
   }
-  if (!['v10-emergency-stairs-jail', 'v11-fire-stairs-open', 'v12-celesville-elev-58-37-48', 'v13-fix-cityville-beacon', 'v14-celesville-exterior-align', 'v15-center-reset-jobvillage', 'v16-ocean-flora', 'v17-seoul-landmarks-l9'].includes(prevVer)) {
+  if (!isAtLeast(['v10-emergency-stairs-jail', 'v11-fire-stairs-open', 'v12-celesville-elev-58-37-48', 'v13-fix-cityville-beacon', 'v14-celesville-exterior-align', 'v15-center-reset-jobvillage', 'v16-ocean-flora', 'v17-seoul-landmarks-l9'])) {
     const emgCount = stampEmergencyBuildings(store);
     console.log(`[EmergencyBuildings] Stamped Police & Fire Stations: ${emgCount} blocks.`);
   }
-  if (!['v12-celesville-elev-58-37-48', 'v13-fix-cityville-beacon', 'v14-celesville-exterior-align', 'v15-center-reset-jobvillage', 'v16-ocean-flora', 'v17-seoul-landmarks-l9'].includes(prevVer)) {
+  if (!isAtLeast(['v12-celesville-elev-58-37-48', 'v13-fix-cityville-beacon', 'v14-celesville-exterior-align', 'v15-center-reset-jobvillage', 'v16-ocean-flora', 'v17-seoul-landmarks-l9'])) {
     const celUpdated = applyCelesvilleElevatorAnd3FUpdate(store);
     console.log(`[CelesvilleUpdate] Moved elevator to (58,37,48) & rotated 3F (Left=301호, Right=302호): ${celUpdated} blocks.`);
   }
-  if (!['v14-celesville-exterior-align', 'v15-center-reset-jobvillage', 'v16-ocean-flora', 'v17-seoul-landmarks-l9'].includes(prevVer)) {
+  if (!isAtLeast(['v14-celesville-exterior-align', 'v15-center-reset-jobvillage', 'v16-ocean-flora', 'v17-seoul-landmarks-l9'])) {
     const extCount = alignCelesvilleExteriorTo3F(store);
     console.log(`[CelesvilleExterior] Aligned 4F..10F & Rooftop to 3F footprint (1F..3F untouched): ${extCount} blocks.`);
   }
-  if (prevVer && !['v15-center-reset-jobvillage', 'v16-ocean-flora', 'v17-seoul-landmarks-l9'].includes(prevVer)) {
+  if (prevVer && !isAtLeast(['v15-center-reset-jobvillage', 'v16-ocean-flora', 'v17-seoul-landmarks-l9'])) {
     const resC = stampCenterIntoSandbox(store, SANDBOX_CENTER_ORIGIN);
     console.log(`[SandboxBuilds] Reset Happiness Plus Center (${resC.sourceLabel}, 180° rotated): ${resC.placed} blocks.`);
     const resJob = stampJobVillageIntoSandbox(store, SANDBOX_JOB_VILLAGE_ORIGIN);
     console.log(`[SandboxBuilds] Stamped Job Village beside Happiness Plus Center at (${SANDBOX_JOB_VILLAGE_ORIGIN.x}, ${SANDBOX_JOB_VILLAGE_ORIGIN.y}, ${SANDBOX_JOB_VILLAGE_ORIGIN.z}): ${resJob.placed} blocks.`);
   }
-  if (!['v16-ocean-flora', 'v17-seoul-landmarks-l9'].includes(prevVer)) {
+  if (!isAtLeast(['v16-ocean-flora', 'v17-seoul-landmarks-l9'])) {
     const resFlora = stampOceanFloraIntoSandbox(store);
     console.log(`[OceanFlora] Stamped sparse underwater seaweed & coral: ${resFlora.placed} blocks.`);
   }
-  if (!['v17-seoul-landmarks-l9', 'v18-warp-beacons-safe'].includes(prevVer)) {
+  if (!isAtLeast(['v17-seoul-landmarks-l9'])) {
     const resSeoul = stampSeoulLandmarks(store);
     console.log(`[SeoulLandmarks] Stamped 4 Seoul miniature landmarks: ${resSeoul.placed} blocks.`);
     const resL9 = stampSubwayLine9(store);
     console.log(`[SubwayLine9] Stamped 6-station Seoul Line 9 circular subway: ${resL9} blocks.`);
   }
-  // v19: Connect Line 2 (1역 초원중앙역) <-> Line 9 (N서울타워역) via underground transfer tunnel!
-  const resTr = stampLine2ToLine9Transfer(store);
-  console.log(`[SubwayTransfer] Built Line 2 <-> Line 9 underground transfer tunnel: ${resTr} blocks.`);
+  if (prevVer !== 'v19-line2-line9-transfer') {
+    const resTr = stampLine2ToLine9Transfer(store);
+    console.log(`[SubwayTransfer] Built Line 2 <-> Line 9 underground transfer tunnel: ${resTr} blocks.`);
+  }
+  // v20: Install permanent protection regions + protect_beacons on all major landmarks & subway stations!
+  let protAdded = 0;
+  for (const pl of DEFAULT_PROTECTED_LANDMARKS) {
+    if (!store.regions.some(r => r.id === pl.id)) {
+      store.regions.push({
+        id: pl.id,
+        name: pl.name,
+        minX: pl.minX, maxX: pl.maxX,
+        minY: pl.minY, maxY: pl.maxY,
+        minZ: pl.minZ, maxZ: pl.maxZ,
+        createdBy: 'System',
+        createdAt: new Date().toISOString()
+      });
+      protAdded++;
+    }
+    if (pl.beacon) {
+      const [bx, by, bz] = pl.beacon;
+      if (store.inBounds(bx, by, bz)) {
+        store.setBlock(bx, by, bz, 'protect_beacon', 'System');
+      }
+    }
+  }
+  store.saveNow('regions');
+  store.saveNow('beacons');
+  console.log(`[LandmarkProtect] Installed ${protAdded} landmark/station protection regions + protect_beacons.`);
   // v18: Clean up old misplaced warp beacons, ensure solid 3x3 landing pad + clear 3x3 headroom & facing yaw!
   for (const [ox, oy, oz] of [[57, 37, 23], [-50, 35, 94], [-150, 37, 136], [-140, 37, -64]]) {
     if (store.getBlock(ox, oy, oz) === 'warp_beacon') store.setBlock(ox, oy, oz, null, 'System');
@@ -3325,8 +3373,8 @@ wss.on('connection', (ws) => {
           return;
         }
         const region = store.findProtectingRegion(x, y, z);
-        if (region && !player.isAdmin) {
-          send(ws, { type: 'toast', level: 'warn', text: `🔒 보호 구역("${region.name}")에서는 부술 수 없습니다.` });
+        if (region && (!player.isAdmin || (isSaboSword && isSaboSwordVip(player)))) {
+          send(ws, { type: 'toast', level: 'warn', text: `🔒 보호 구역("${region.name}")에서는 사보검으로도 부술 수 없습니다.` });
           return;
         }
         if (existing === 'chest' && !store.isChestEmpty(x, y, z)) {
