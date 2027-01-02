@@ -2092,6 +2092,10 @@ wss.on('connection', (ws) => {
             return;
           }
         } else {
+          if ((cur === 'protect_beacon' || cur === 'stealth_beacon' || cur === 'warp_beacon' || cur === 'npc_beacon') && !player.isAdmin) {
+            send(ws, { type: 'toast', level: 'warn', text: '🔒 보호/워프/NPC 비콘은 관리자만 잘라낼 수 있습니다.' });
+            return;
+          }
           const region = store.findProtectingRegion(x, y, z);
           if (region && !player.isAdmin) {
             send(ws, { type: 'toast', level: 'warn', text: `🔒 보호 구역("${region.name}")에서는 잘라낼 수 없습니다.` });
