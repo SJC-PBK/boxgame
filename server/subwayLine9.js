@@ -182,6 +182,69 @@ export function stampSubwayLine9(store) {
   return count;
 }
 
+// Underground Pedestrian Transfer Tunnel connecting Line 2 (1역 초원중앙역, X=98, Y=21, Z=-80)
+// directly to Line 9 (N서울타워역, X=-4, Y=13, Z=-80) so all 8 stations are seamlessly connected!
+export function stampLine2ToLine9Transfer(store) {
+  let count = 0;
+  const set = (x, y, z, id, facing = null) => {
+    if (!store.inBounds(x, y, z)) return;
+    store.setBlock(x, y, z, id, 'SubwayTransfer');
+    if (facing !== null) store.setFacing(x, y, z, facing);
+    if (id) count++;
+  };
+  const fill = (x1, y1, z1, x2, y2, z2, id) => {
+    const aX = Math.min(x1, x2), bX = Math.max(x1, x2);
+    const aY = Math.min(y1, y2), bY = Math.max(y1, y2);
+    const aZ = Math.min(z1, z2), bZ = Math.max(z1, z2);
+    for (let y = aY; y <= bY; y++)
+      for (let x = aX; x <= bX; x++)
+        for (let z = aZ; z <= bZ; z++)
+          set(x, y, z, id);
+  };
+  const addSign = (x, y, z, text, facing = 2) => {
+    set(x, y, z, 'sign_fixed', facing);
+    store.signs[`${x},${y},${z}`] = { x, y, z, text, author: 'System', fixed: true, facing };
+  };
+
+  // Horizontal transfer corridor along Z = -74..-71 (just south of Line 2 West Turnaround, clear of all tracks!)
+  // Connects Line 2 Station 1 B2 Platform (X=99, Y=21) -> stairs down X=90..97 (Y=21->13) -> long lit corridor X=-4..89 (Y=13) -> Line 9 N서울타워역 (X=-4, Y=13, Z=-74)!
+  const TZ = -73;
+  // 1. Main level Y=13 corridor (X = -4..89, Z = TZ-2..TZ+2)
+  fill(-4, 13, TZ - 2, 89, 17, TZ + 2, 'stone');
+  fill(-4, 14, TZ - 1, 89, 16, TZ + 1, null);
+  fill(-4, 13, TZ - 1, 89, 13, TZ + 1, 'wool_white');
+  for (let x = -3; x <= 88; x++) {
+    set(x, 13, TZ, 'wool_yellow');
+    if (x % 8 === 0) set(x, 16, TZ, 'lamp');
+  }
+  // Open doorway into Line 9 N서울타워역 platform (X=-4, Z=-74..-73, Y=14..16)
+  fill(-5, 14, -75, -3, 16, -72, null);
+
+  // 2. Wide staircase climbing East from Y=13 (X=89) up to Y=21 (X=97)
+  for (let s = 0; s < 8; s++) {
+    const sx = 90 + s;
+    const sy = 14 + s; // 14..21
+    fill(sx, sy - 1, TZ - 2, sx, sy + 4, TZ + 2, 'stone');
+    fill(sx, sy + 1, TZ - 1, sx, sy + 3, TZ + 1, null);
+    for (let z = TZ - 1; z <= TZ + 1; z++) {
+      set(sx, sy, z, 'stairs_stone', 1);
+    }
+  }
+  // 3. Upper landing at Y=21 (X=98..101, Z=-79..-72) linking right into 1역 초원중앙역 B2 platform!
+  fill(98, 21, -78, 102, 25, -71, 'stone');
+  fill(98, 22, -77, 101, 24, -72, null);
+  fill(98, 21, -77, 101, 21, -72, 'wool_white');
+  set(100, 24, -74, 'lamp');
+
+  addSign(100, 23, -76, '🚇 9호선 환승 통로 (▼ 계단)\n광화문·N서울타워·중앙광장·롯데타워·행복센터·월드컵경기장', 2);
+  addSign(-3, 15, -73, '🚇 2호선 환승 통로 (▶ 동쪽)\n1역 초원중앙역 · 2역 설원파크역', 3);
+
+  store.saveNow('world');
+  store.saveNow('facings');
+  store.saveNow('signs');
+  return count;
+}
+
 // Automated 6-car Seoul Metro Line 9 Circular Express Controller
 const L9_TRAIN_ID = 'subway-line9-1';
 const L9_CARS = 6;

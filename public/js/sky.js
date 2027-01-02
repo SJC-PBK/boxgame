@@ -314,8 +314,8 @@ export class SkySystem {
   }
 
   update(dt, playerPos, surfaceY = 36) {
-    // Smooth local progression between server sync ticks
-    this.time = (this.time + dt / 360) % 1;
+    // Smooth local progression between server sync ticks (720s = 2x slower daytime)
+    this.time = (this.time + dt / 720) % 1;
 
     // Center sky dome around player (keep horizon level anchored gently near player)
     this.group.position.set(playerPos.x, playerPos.y, playerPos.z);

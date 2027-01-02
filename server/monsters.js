@@ -15,6 +15,18 @@ const ACCENT_COLORS = ['#fef08a', '#fbcfe8', '#e0f2fe', '#fed7aa', '#d9f99d', '#
 
 const WEEDER_NAMES = ['🌿 풀풀몬', '🌱 쑥쑥몬', '🍀 새싹몬', '🪴 몽실몬', '🌾 콩콩몬'];
 const CHASER_NAMES = ['👾 몽글몬', '🍡 쫀득몬', '👻 뽀짝몬', '🫧 푸딩몬', '🐾 통통몬', '🌙 달빛몬'];
+const ZOMBIE_PALETTE = {
+  green:  { skin: '#4ade80', shirt: '#0284c7', pants: '#312e81', name: '🧟 초록 좀비' },
+  purple: { skin: '#c084fc', shirt: '#6d28d9', pants: '#1e1b4b', name: '🧟 보라 좀비' },
+  blue:   { skin: '#38bdf8', shirt: '#0369a1', pants: '#0f172a', name: '🧟 아이스 좀비' },
+  red:    { skin: '#f87171', shirt: '#991b1b', pants: '#1f2937', name: '🧟 레드 좀비' }
+};
+const ZOMBIE_KEYS = ['green', 'purple', 'blue', 'red'];
+
+function resolveZombieTheme(colorKey) {
+  const k = (colorKey === 'random' || !ZOMBIE_PALETTE[colorKey]) ? pick(ZOMBIE_KEYS) : colorKey;
+  return { key: k, ...ZOMBIE_PALETTE[k] };
+}
 
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
@@ -107,12 +119,16 @@ export class NightMonsterManager {
 
       const id = `m${this.nextId++}`;
       const design = makeRandomDesign(role);
+      const isZombie = role === 'chaser' && this.store.config?.monsterSkin === 'zombie';
+      const zTheme = isZombie ? resolveZombieTheme(this.store.config?.monsterZombieColor) : null;
       const monster = {
         id,
         ownerId: player.id,
         role, // 'weeder' | 'chaser' | 'boss'
         isBoss: false,
-        name: pick(role === 'weeder' ? WEEDER_NAMES : CHASER_NAMES),
+        skin: isZombie ? 'zombie' : 'cute',
+        zombieTheme: zTheme,
+        name: isZombie ? zTheme.name : pick(role === 'weeder' ? WEEDER_NAMES : CHASER_NAMES),
         design,
         x: bx + 0.5,
         y: sy,
@@ -188,12 +204,32 @@ export class NightMonsterManager {
     return had;
   }
 
+  applySkinConfig() {
+    const isZombie = this.store.config?.monsterSkin === 'zombie';
+    const colKey = this.store.config?.monsterZombieColor || 'green';
+    for (const m of this.monsters.values()) {
+      if (m.role !== 'chaser' || m.isBoss) continue;
+      if (isZombie) {
+        const zt = resolveZombieTheme(colKey);
+        m.skin = 'zombie';
+        m.zombieTheme = zt;
+        m.name = zt.name;
+      } else {
+        m.skin = 'cute';
+        m.zombieTheme = null;
+        m.name = pick(CHASER_NAMES);
+      }
+    }
+  }
+
   serializeAll() {
     const out = [];
     for (const m of this.monsters.values()) {
       out.push({
         id: m.id,
         role: m.role,
+        skin: m.skin || 'cute',
+        zombieTheme: m.zombieTheme || null,
         name: m.name,
         design: m.design,
         x: Number(m.x.toFixed(2)),

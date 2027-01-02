@@ -27,7 +27,7 @@ import {
   stampSeoulLandmarks, LOTTE_TOWER_ELEV_CONFIG
 } from './seoulLandmarks.js';
 import {
-  stampSubwayLine9, SubwayLine9Controller
+  stampSubwayLine9, stampLine2ToLine9Transfer, SubwayLine9Controller
 } from './subwayLine9.js';
 import { EventManager } from './events.js';
 import {
@@ -141,10 +141,11 @@ const DEFAULT_WARP_BEACONS = [
   { x: 0,    y: 37, z: 138,  yaw: Math.PI,     name: '🗼 롯데월드타워' },
   { x: -150, y: 37, z: 138,  yaw: Math.PI,     name: '🏟️ 서울월드컵경기장' },
   { x: -140, y: 37, z: -68,  yaw: 0,           name: '🏯 경복궁 광화문' },
-  { x: 0,    y: 37, z: -94,  yaw: 0,           name: '🗼 N서울타워' }
+  { x: 0,    y: 37, z: -94,  yaw: 0,           name: '🗼 N서울타워' },
+  { x: 7,    y: 37, z: 22,   yaw: Math.PI / 2, name: '🚇 9호선 중앙광장역' }
 ];
 
-const SANDBOX_BUILD_VERSION = 'v18-warp-beacons-safe';
+const SANDBOX_BUILD_VERSION = 'v19-line2-line9-transfer';
 if (store.config.sandboxBuildVersion !== SANDBOX_BUILD_VERSION) {
   const prevVer = store.config.sandboxBuildVersion;
   if (!prevVer) {
@@ -184,12 +185,15 @@ if (store.config.sandboxBuildVersion !== SANDBOX_BUILD_VERSION) {
     const resFlora = stampOceanFloraIntoSandbox(store);
     console.log(`[OceanFlora] Stamped sparse underwater seaweed & coral: ${resFlora.placed} blocks.`);
   }
-  if (prevVer !== 'v17-seoul-landmarks-l9') {
+  if (!['v17-seoul-landmarks-l9', 'v18-warp-beacons-safe'].includes(prevVer)) {
     const resSeoul = stampSeoulLandmarks(store);
     console.log(`[SeoulLandmarks] Stamped 4 Seoul miniature landmarks: ${resSeoul.placed} blocks.`);
     const resL9 = stampSubwayLine9(store);
     console.log(`[SubwayLine9] Stamped 6-station Seoul Line 9 circular subway: ${resL9} blocks.`);
   }
+  // v19: Connect Line 2 (1역 초원중앙역) <-> Line 9 (N서울타워역) via underground transfer tunnel!
+  const resTr = stampLine2ToLine9Transfer(store);
+  console.log(`[SubwayTransfer] Built Line 2 <-> Line 9 underground transfer tunnel: ${resTr} blocks.`);
   // v18: Clean up old misplaced warp beacons, ensure solid 3x3 landing pad + clear 3x3 headroom & facing yaw!
   for (const [ox, oy, oz] of [[57, 37, 23], [-50, 35, 94], [-150, 37, 136], [-140, 37, -64]]) {
     if (store.getBlock(ox, oy, oz) === 'warp_beacon') store.setBlock(ox, oy, oz, null, 'System');
@@ -778,8 +782,8 @@ function stopSandboxFireDrill(by = '') {
   }, null, 'sandbox');
 }
 
-// Shared in-game clock & weather
-const DAY_LENGTH_SEC = 360;
+// Shared in-game clock & weather (720s = 12min full cycle -> 2x longer daytime!)
+const DAY_LENGTH_SEC = 720;
 let worldTime = 0.22;
 let worldWeather = 'clear'; // 'clear' | 'rain' | 'snow'
 
@@ -3919,9 +3923,15 @@ wss.on('connection', (ws) => {
         const updated = store.setConfig({
           supplyEnabled: typeof msg.supplyEnabled === 'boolean' ? msg.supplyEnabled : undefined,
           unlimitedBlocks: typeof msg.unlimitedBlocks === 'boolean' ? msg.unlimitedBlocks : undefined,
-          saboSwordEnabled: typeof msg.saboSwordEnabled === 'boolean' ? msg.saboSwordEnabled : undefined
+          saboSwordEnabled: typeof msg.saboSwordEnabled === 'boolean' ? msg.saboSwordEnabled : undefined,
+          monsterSkin: msg.monsterSkin,
+          monsterZombieColor: msg.monsterZombieColor
         });
         broadcast({ type: 'config_update', config: updated });
+        if (msg.monsterSkin !== undefined || msg.monsterZombieColor !== undefined) {
+          nightMonsters.applySkinConfig();
+          broadcast({ type: 'monsters_update', monsters: nightMonsters.serializeAll() }, null, 'sandbox');
+        }
         if (updated.saboSwordEnabled !== prevSabo) {
           syncSaboSwordForAllAdmins();
         }

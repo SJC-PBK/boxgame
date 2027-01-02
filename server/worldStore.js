@@ -124,6 +124,8 @@ export class WorldStore {
       supplyEnabled: false,
       unlimitedBlocks: false,
       saboSwordEnabled: false,
+      monsterSkin: 'cute',
+      monsterZombieColor: 'green',
       brushPresets: sanitizeBrushPresets(null)
     };
 
@@ -265,6 +267,8 @@ export class WorldStore {
         supplyEnabled: !!savedConfig.supplyEnabled,
         unlimitedBlocks: !!savedConfig.unlimitedBlocks,
         saboSwordEnabled: !!savedConfig.saboSwordEnabled,
+        monsterSkin: savedConfig.monsterSkin === 'zombie' ? 'zombie' : 'cute',
+        monsterZombieColor: ['green', 'purple', 'blue', 'red', 'random'].includes(savedConfig.monsterZombieColor) ? savedConfig.monsterZombieColor : 'green',
         sandboxBuildVersion: savedConfig.sandboxBuildVersion || '',
         brushPresets: sanitizeBrushPresets(savedConfig.brushPresets)
       };
@@ -1100,6 +1104,8 @@ export class WorldStore {
     if (typeof patch.supplyEnabled === 'boolean') this.config.supplyEnabled = patch.supplyEnabled;
     if (typeof patch.unlimitedBlocks === 'boolean') this.config.unlimitedBlocks = patch.unlimitedBlocks;
     if (typeof patch.saboSwordEnabled === 'boolean') this.config.saboSwordEnabled = patch.saboSwordEnabled;
+    if (patch.monsterSkin === 'cute' || patch.monsterSkin === 'zombie') this.config.monsterSkin = patch.monsterSkin;
+    if (['green', 'purple', 'blue', 'red', 'random'].includes(patch.monsterZombieColor)) this.config.monsterZombieColor = patch.monsterZombieColor;
     if (Array.isArray(patch.brushPresets)) this.config.brushPresets = sanitizeBrushPresets(patch.brushPresets);
     this.saveNow('config');
     return { ...this.config };

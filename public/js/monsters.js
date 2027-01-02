@@ -1,6 +1,71 @@
 import * as THREE from '../vendor/three/three.module.min.js';
 
+function createZombieMesh(m) {
+  const zt = m.zombieTheme || { skin: '#4ade80', shirt: '#0284c7', pants: '#312e81' };
+  const group = new THREE.Group();
+  const skinMat  = new THREE.MeshLambertMaterial({ color: zt.skin });
+  const shirtMat = new THREE.MeshLambertMaterial({ color: zt.shirt });
+  const pantsMat = new THREE.MeshLambertMaterial({ color: zt.pants });
+  const eyeMat   = new THREE.MeshBasicMaterial({ color: '#0f172a' });
+  const glowMat  = new THREE.MeshBasicMaterial({ color: '#fef08a' });
+
+  // Legs
+  const legs = [];
+  for (const side of [-1, 1]) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.62, 0.22), pantsMat);
+    leg.position.set(side * 0.14, 0.31, 0);
+    group.add(leg);
+    legs.push(leg);
+  }
+  // Torso
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.64, 0.28), shirtMat);
+  torso.position.set(0, 0.94, 0);
+  group.add(torso);
+
+  // Cute Blocky Zombie Head (front is -Z)
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.50, 0.50), skinMat);
+  head.position.set(0, 1.51, 0);
+  group.add(head);
+  for (const side of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.08, 0.03), eyeMat);
+    eye.position.set(side * 0.12, 1.54, -0.255);
+    const pupil = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.045, 0.04), glowMat);
+    pupil.position.set(side * 0.12, 1.54, -0.26);
+    group.add(eye, pupil);
+  }
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.05, 0.03), eyeMat);
+  mouth.position.set(0, 1.38, -0.255);
+  group.add(mouth);
+
+  // Classic Zombie Outstretched Arms pointing forward (-Z)!
+  const arms = [];
+  for (const side of [-1, 1]) {
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.20, 0.58), skinMat);
+    arm.position.set(side * 0.36, 1.12, -0.24);
+    group.add(arm);
+    arms.push(arm);
+  }
+
+  // 5-pip HP bar
+  const hpGroup = new THREE.Group();
+  hpGroup.position.set(0, 2.02, 0);
+  const hpPips = [];
+  const pipMatOn = new THREE.MeshBasicMaterial({ color: '#4ade80' });
+  const pipMatOff = new THREE.MeshBasicMaterial({ color: '#334155' });
+  for (let i = 0; i < 5; i++) {
+    const pip = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.04), pipMatOn);
+    pip.position.set((i - 2) * 0.15, 0, 0);
+    hpGroup.add(pip);
+    hpPips.push(pip);
+  }
+  hpGroup.visible = false;
+  group.add(hpGroup);
+
+  return { group, bodyMat: skinMat, baseColor: new THREE.Color(zt.skin), arms, legs, hpGroup, hpPips, pipMatOn, pipMatOff, isZombie: true };
+}
+
 function createMonsterMesh(m) {
+  if (m.skin === 'zombie') return createZombieMesh(m);
   const d = m.design || {};
   const group = new THREE.Group();
   const bodyMat = new THREE.MeshLambertMaterial({ color: d.bodyColor || '#a78bfa' });
@@ -146,6 +211,12 @@ export class MonsterRenderer {
     for (const m of list || []) {
       seen.add(m.id);
       let entry = this.map.get(m.id);
+      const skinSig = `${m.skin || 'cute'}:${m.zombieTheme?.key || ''}`;
+      if (entry && entry.skinSig !== skinSig) {
+        this.scene.remove(entry.mesh.group);
+        this.map.delete(m.id);
+        entry = null;
+      }
       if (!entry) {
         const mesh = createMonsterMesh(m);
         mesh.group.userData.monsterId = m.id;
@@ -155,6 +226,7 @@ export class MonsterRenderer {
         this.scene.add(mesh.group);
         entry = {
           data: m,
+          skinSig,
           mesh,
           targetPos: new THREE.Vector3(m.x, m.y, m.z),
           targetYaw: m.yaw,

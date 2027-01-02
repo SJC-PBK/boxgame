@@ -5,14 +5,14 @@ import { RemotePlayers, createAvatarRig, applySkinToRig, setRigHeldItem } from '
 import { FirstPersonHand } from './heldItem.js?v=20270102a';
 import { BlueprintProjector } from './blueprint.js';
 import { RegionVisualizer } from './regions.js';
-import { SkySystem } from './sky.js?v=20261228a';
+import { SkySystem } from './sky.js?v=20270102c';
 import { SoundEngine } from './sound.js?v=20261205a';
 import { AnimalRenderer } from './animals.js?v=20270101b';
-import { MonsterRenderer } from './monsters.js?v=20270101a';
+import { MonsterRenderer } from './monsters.js?v=20270102c';
 import { EventRenderer } from './events.js?v=20270101c';
 import { WorldExtras } from './worldExtras.js?v=20261228b';
 import { TouchControls } from './touchControls.js?v=20261128b';
-import { GameUI } from './ui.js?v=20270102b';
+import { GameUI } from './ui.js?v=20270102c';
 import { getBiomeAt, getBiomeLabel } from '../shared/terrainGen.js';
 
 // Global contextmenu suppression (fixes right-click browser menu when opening chests/furnaces!)
@@ -206,11 +206,16 @@ let brushEditDraft = null;
 let mouseSensitivity = 1.0;
 let invertY = false;
 let remoteLook = false;
+let trackballFreeLook = false;
 const _isAndroidBrowser = /Android/i.test(navigator.userAgent || '');
 function isMouseDragLookMode() {
-  return remoteLook || _isAndroidBrowser || touchControls.enabled;
+  return remoteLook || trackballFreeLook || _isAndroidBrowser || touchControls.enabled;
 }
 let isRightDragging = false;
+let isLeftDraggingLook = false;
+let leftDragMoved = 0;
+let lastHoverX = null;
+let lastHoverY = null;
 let dragMovedDist = 0;
 let lastDragX = 0;
 let lastDragY = 0;
@@ -891,6 +896,9 @@ function applyGameSettings(s) {
   }
   elHudCoords.classList.toggle('hidden', s.showCoords === false);
   touchControls.setEnabled(!!s.touchUI);
+  trackballFreeLook = !!s.trackballFree;
+  lastHoverX = null;
+  lastHoverY = null;
   remoteLook = !!s.remoteLook;
   if (remoteLook && document.pointerLockElement) document.exitPointerLock();
   const hint = document.getElementById('play-hint');
@@ -2158,17 +2166,41 @@ document.addEventListener('pointerlockchange', () => {
   if (!pointerLocked && !isMouseDragLookMode()) { isLeftDown = false; isRightDown = false; resetMining(); }
 });
 
-document.addEventListener('mousemove', (e) => {
+document.addEventListener('pointermove', (e) => {
+  if (!joined || ui.openModalId || ui.chatOpen || isBreakActive()) { lastHoverX = null; lastHoverY = null; return; }
+  if (e.pointerType === 'touch') return; // Touch is handled by touchControls!
   const sens = 0.0022 * mouseSensitivity;
-  if (isMouseDragLookMode() && isRightDragging) {
+  if (isMouseDragLookMode() && (isRightDragging || isLeftDraggingLook)) {
     const dx = e.clientX - lastDragX;
     const dy = e.clientY - lastDragY;
     lastDragX = e.clientX;
     lastDragY = e.clientY;
-    dragMovedDist += Math.hypot(dx, dy);
-    yaw -= dx * sens * 1.45;
-    pitch -= dy * sens * 1.45 * (invertY ? -1 : 1);
+    const step = Math.hypot(dx, dy);
+    if (isRightDragging) dragMovedDist += step;
+    if (isLeftDraggingLook) {
+      leftDragMoved += step;
+      if (leftDragMoved >= 6) {
+        isLeftDown = false;
+        resetMining();
+      }
+    }
+    yaw -= dx * sens * 1.55;
+    pitch -= dy * sens * 1.55 * (invertY ? -1 : 1);
     pitch = Math.max(-Math.PI / 2 + 0.01, Math.min(Math.PI / 2 - 0.01, pitch));
+    return;
+  }
+  if (!pointerLocked && trackballFreeLook) {
+    if (lastHoverX !== null && lastHoverY !== null) {
+      const dx = e.clientX - lastHoverX;
+      const dy = e.clientY - lastHoverY;
+      if (Math.abs(dx) < 120 && Math.abs(dy) < 120) {
+        yaw -= dx * sens * 1.5;
+        pitch -= dy * sens * 1.5 * (invertY ? -1 : 1);
+        pitch = Math.max(-Math.PI / 2 + 0.01, Math.min(Math.PI / 2 - 0.01, pitch));
+      }
+    }
+    lastHoverX = e.clientX;
+    lastHoverY = e.clientY;
     return;
   }
   if (!pointerLocked) return;
@@ -2179,11 +2211,18 @@ document.addEventListener('mousemove', (e) => {
   pitch = Math.max(-Math.PI / 2 + 0.01, Math.min(Math.PI / 2 - 0.01, pitch));
 });
 
-canvas.addEventListener('mousedown', (e) => {
+canvas.addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'touch') return;
   if (!joined || ui.openModalId || ui.chatOpen || isBreakActive()) return;
   const dragLook = isMouseDragLookMode();
   if (!pointerLocked && !dragLook) return;
   if (e.button === 0) {
+    if (dragLook && !pointerLocked && !trackballFreeLook) {
+      isLeftDraggingLook = true;
+      leftDragMoved = 0;
+      lastDragX = e.clientX;
+      lastDragY = e.clientY;
+    }
     if (rotateMode && currentHit) {
       fpHand?.triggerSwing();
       sound.playDoor();
@@ -2269,8 +2308,9 @@ canvas.addEventListener('mousedown', (e) => {
   }
 });
 
-window.addEventListener('mouseup', (e) => {
-  if (e.button === 0) { isLeftDown = false; resetMining(); }
+window.addEventListener('pointerup', (e) => {
+  if (e.pointerType === 'touch') return;
+  if (e.button === 0) { isLeftDown = false; isLeftDraggingLook = false; resetMining(); }
   if (e.button === 2) { isRightDown = false; }
   if ((e.button === 2 || e.button === 1) && isRightDragging) {
     isRightDragging = false;

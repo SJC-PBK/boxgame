@@ -223,6 +223,12 @@ export class GameUI {
     document.getElementById('adm-toggle-sabo')?.addEventListener('change', (e) => {
       this.cb.send({ type: 'admin_set_config', saboSwordEnabled: e.target.checked });
     });
+    document.getElementById('adm-monster-skin')?.addEventListener('change', (e) => {
+      this.cb.send({ type: 'admin_set_config', monsterSkin: e.target.value });
+    });
+    document.getElementById('adm-zombie-color')?.addEventListener('change', (e) => {
+      this.cb.send({ type: 'admin_set_config', monsterZombieColor: e.target.value });
+    });
 
     // Admin time / weather / announce controls
     document.getElementById('adm-time-day').addEventListener('click', () => this.cb.send({ type: 'admin_time', time: 0.25 }));
@@ -316,6 +322,7 @@ export class GameUI {
         particles: document.getElementById('set-particles').checked,
         showCoords: document.getElementById('set-show-coords').checked,
         touchUI: document.getElementById('set-touch-ui').checked,
+        trackballFree: document.getElementById('set-trackball-free')?.checked || false,
         remoteLook: document.getElementById('set-remote-look')?.checked || false
       };
       document.getElementById('set-fov-val').textContent = `${s.fov}°`;
@@ -333,7 +340,7 @@ export class GameUI {
       }
       bindSetting();
     });
-    for (const id of ['set-fov', 'set-dist', 'set-sens', 'set-vol', 'set-quality', 'set-theme', 'set-invert-y', 'set-particles', 'set-show-coords', 'set-touch-ui', 'set-remote-look']) {
+    for (const id of ['set-fov', 'set-dist', 'set-sens', 'set-vol', 'set-quality', 'set-theme', 'set-invert-y', 'set-particles', 'set-show-coords', 'set-touch-ui', 'set-trackball-free', 'set-remote-look']) {
       document.getElementById(id)?.addEventListener('input', bindSetting);
       document.getElementById(id)?.addEventListener('change', bindSetting);
     }
@@ -386,6 +393,7 @@ export class GameUI {
         document.getElementById('set-particles').checked = saved.particles !== false;
         document.getElementById('set-show-coords').checked = saved.showCoords !== false;
         document.getElementById('set-touch-ui').checked = typeof saved.touchUI === 'boolean' ? saved.touchUI : defaultTouch;
+        if (document.getElementById('set-trackball-free')) document.getElementById('set-trackball-free').checked = !!saved.trackballFree;
         if (document.getElementById('set-remote-look')) document.getElementById('set-remote-look').checked = !!saved.remoteLook;
       } else {
         document.getElementById('set-dist').value = isLikelyLowSpec ? 80 : 115;
@@ -1207,6 +1215,10 @@ export class GameUI {
     if (elSup) elSup.checked = this.serverConfig.supplyEnabled;
     if (elUnl) elUnl.checked = this.serverConfig.unlimitedBlocks;
     if (elSabo) elSabo.checked = this.serverConfig.saboSwordEnabled;
+    const selSkin = document.getElementById('adm-monster-skin');
+    if (selSkin && this.serverConfig.monsterSkin) selSkin.value = this.serverConfig.monsterSkin;
+    const selZCol = document.getElementById('adm-zombie-color');
+    if (selZCol && this.serverConfig.monsterZombieColor) selZCol.value = this.serverConfig.monsterZombieColor;
     if (this.textures) this._renderSupplyCatalog();
   }
 
