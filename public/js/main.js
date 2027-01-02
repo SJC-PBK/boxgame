@@ -10,7 +10,7 @@ import { SoundEngine } from './sound.js?v=20261205a';
 import { AnimalRenderer } from './animals.js?v=20270101b';
 import { MonsterRenderer } from './monsters.js?v=20270102c';
 import { EventRenderer } from './events.js?v=20270101c';
-import { ThemeParkManager } from './themePark.js?v=20270103c';
+import { ThemeParkManager } from './themePark.js?v=20270103d';
 import { MiniGameArcade } from './minigames.js?v=20270103b';
 import { WorldExtras } from './worldExtras.js?v=20261228b';
 import { TouchControls } from './touchControls.js?v=20261128b';
@@ -107,17 +107,26 @@ const elRideHud = document.getElementById('ride-hud');
 const elRideTitle = document.getElementById('ride-hud-title');
 const elRideStatus = document.getElementById('ride-hud-status');
 const elRideBoardBtn = document.getElementById('btn-ride-board');
+const elRideBoostBtn = document.getElementById('btn-ride-boost');
 const elRideDismountBtn = document.getElementById('btn-ride-dismount');
+const elRideTip = document.getElementById('ride-hud-tip');
 let ridingParkRide = null;
 let nearbyParkRide = null;
 let _lastRideHudSig = '';
 let _lastRideYaw = null;
 let _lastRidePitch = null;
 
+function triggerTeacupBoost() {
+  if (ridingParkRide?.id !== 'teacups' || typeof ridingParkRide.boostSpin !== 'function') return;
+  ridingParkRide.boostSpin();
+  sound.playDoor();
+}
+
 function boardParkRide(ride) {
   if (!ride || !joined || currentWorldMode !== 'sandbox') return;
   if (ridingTrain) dismountTrain(false);
   ridingParkRide = ride;
+  ride.setDriverActive?.(true);
   flyMode = false;
   playerVel.set(0, 0, 0);
   const pose = ride.getSeatPose();
@@ -128,12 +137,19 @@ function boardParkRide(ride) {
     else { pitch = 0; _lastRidePitch = null; }
   }
   sound.playWarp();
-  ui.toast(`${ride.name}에 탑승했습니다! 즐거운 시간 되세요! (Space: 하차)`, 'success');
+  if (ride.id === 'bumper') {
+    ui.toast('🚗 범퍼카 탑승! WASD/방향키로 운전하고 부딪혀보세요! (Space: 하차)', 'success');
+  } else if (ride.id === 'teacups') {
+    ui.toast('☕ 회전 찻잔 탑승! [F] 또는 연타 버튼으로 초고속 터보 회전! (Space: 하차)', 'success');
+  } else {
+    ui.toast(`${ride.name}에 탑승했습니다! 즐거운 시간 되세요! (Space: 하차)`, 'success');
+  }
 }
 
 function dismountParkRide(showToast = true) {
   if (!ridingParkRide) return;
   const r = ridingParkRide;
+  r.setDriverActive?.(false);
   ridingParkRide = null;
   _lastRideYaw = null;
   _lastRidePitch = null;
@@ -147,6 +163,10 @@ elRideHud?.addEventListener('touchstart', (e) => e.stopPropagation(), { passive:
 elRideBoardBtn?.addEventListener('click', (e) => {
   e.stopPropagation();
   if (nearbyParkRide) boardParkRide(nearbyParkRide);
+});
+elRideBoostBtn?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  triggerTeacupBoost();
 });
 elRideDismountBtn?.addEventListener('click', (e) => {
   e.stopPropagation();
@@ -2455,7 +2475,15 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyP') { e.preventDefault(); ui.toggleModal('modal-admin'); return; }
   if (e.code === 'KeyM') { e.preventDefault(); ui.toggleModal('modal-map'); return; }
   if (e.code === 'KeyN') { e.preventDefault(); setHeadlight(!headlightOn); return; }
-  if (e.code === 'KeyF') { e.preventDefault(); toggleBrushMode(1); return; }
+  if (e.code === 'KeyF') {
+    e.preventDefault();
+    if (ridingParkRide?.id === 'teacups') {
+      if (!e.repeat) triggerTeacupBoost();
+      return;
+    }
+    toggleBrushMode(1);
+    return;
+  }
   if (e.code === 'KeyG') { e.preventDefault(); resetBrushToSingle(); return; }
   if (e.code === 'KeyH') { e.preventDefault(); toggleBrushPopup(); return; }
   if (e.code === 'KeyQ') { e.preventDefault(); ui.pressToolSwitchQ(); return; }
@@ -2684,6 +2712,9 @@ window.addEventListener('keydown', (e) => {
     }
   }
   if ((e.code === 'KeyW' || e.code === 'KeyA' || e.code === 'KeyS' || e.code === 'KeyD') && !e.repeat) {
+    if (e.code === 'KeyW' && ridingParkRide?.id === 'teacups') {
+      triggerTeacupBoost();
+    }
     const now = performance.now();
     if (e.code === lastMoveKeyCode && now - lastMoveKeyTime < 280) {
       doubleTapSprint = true;
@@ -2730,14 +2761,31 @@ function updatePhysics(dt) {
   if (!joined || ui.openModalId || ui.chatOpen || isBreakActive() || miniGameArcade.isOpen()) return false;
   if (ridingParkRide) {
     if (currentWorldMode !== 'sandbox') {
+      ridingParkRide.setDriverActive?.(false);
       ridingParkRide = null;
     } else {
       if (touchJumpHeld) { dismountParkRide(true); return false; }
-      const turnSpeed = 2.1 * mouseSensitivity;
-      if (keys.has('ArrowLeft')) yaw += turnSpeed * dt;
-      if (keys.has('ArrowRight')) yaw -= turnSpeed * dt;
-      if (keys.has('ArrowUp')) pitch = Math.min(Math.PI / 2 - 0.01, pitch + turnSpeed * 0.75 * dt);
-      if (keys.has('ArrowDown')) pitch = Math.max(-Math.PI / 2 + 0.01, pitch - turnSpeed * 0.75 * dt);
+      if (ridingParkRide.id === 'bumper' && typeof ridingParkRide.drive === 'function') {
+        let throttle = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
+        let steer = (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) - (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0);
+        if (touchControls.enabled) {
+          throttle += touchControls.moveZ;
+          steer -= touchControls.moveX;
+        }
+        throttle = Math.max(-1, Math.min(1, throttle));
+        steer = Math.max(-1, Math.min(1, steer));
+        const res = ridingParkRide.drive(dt, throttle, steer);
+        if (res?.bumped) {
+          cameraShake = Math.max(cameraShake, 0.22);
+          sound.playHit('stone');
+        }
+      } else {
+        const turnSpeed = 2.1 * mouseSensitivity;
+        if (keys.has('ArrowLeft')) yaw += turnSpeed * dt;
+        if (keys.has('ArrowRight')) yaw -= turnSpeed * dt;
+        if (keys.has('ArrowUp')) pitch = Math.min(Math.PI / 2 - 0.01, pitch + turnSpeed * 0.75 * dt);
+        if (keys.has('ArrowDown')) pitch = Math.max(-Math.PI / 2 + 0.01, pitch - turnSpeed * 0.75 * dt);
+      }
       const pose = ridingParkRide.getSeatPose();
       playerPos.set(pose.x, pose.y, pose.z);
       if (pose.followYaw && typeof pose.yaw === 'number') {
@@ -3095,15 +3143,32 @@ function animate(now) {
     themePark.update(dt, playerPos, currentWorldMode === 'sandbox');
     if (elRideHud) {
       nearbyParkRide = currentWorldMode === 'sandbox' ? (ridingParkRide || themePark.getNearestRide(playerPos, 8.5)) : null;
-      const rSig = nearbyParkRide ? `${nearbyParkRide.id}:${ridingParkRide ? 1 : 0}` : 'hidden';
+      const boostLvl = ridingParkRide?.id === 'teacups' ? (ridingParkRide.getBoostLevel?.() || 0) : 0;
+      const boostTier = boostLvl > 0.65 ? 2 : (boostLvl > 0.2 ? 1 : 0);
+      const rSig = nearbyParkRide ? `${nearbyParkRide.id}:${ridingParkRide ? 1 : 0}:${boostTier}` : 'hidden';
       if (rSig !== _lastRideHudSig) {
         _lastRideHudSig = rSig;
         elRideHud.classList.toggle('hidden', !nearbyParkRide);
         if (nearbyParkRide) {
           if (elRideTitle) elRideTitle.textContent = nearbyParkRide.name;
-          if (elRideStatus) elRideStatus.textContent = ridingParkRide ? '탑승 중' : '운행 중';
+          if (elRideStatus) {
+            if (!ridingParkRide) elRideStatus.textContent = '운행 중';
+            else if (ridingParkRide.id === 'bumper') elRideStatus.textContent = '운전 중';
+            else if (ridingParkRide.id === 'teacups') elRideStatus.textContent = boostTier === 2 ? '터보!! 🌪️' : (boostTier === 1 ? '빠름!' : '일반');
+            else elRideStatus.textContent = '탑승 중';
+          }
           elRideBoardBtn?.classList.toggle('hidden', !!ridingParkRide);
+          elRideBoostBtn?.classList.toggle('hidden', ridingParkRide?.id !== 'teacups');
           elRideDismountBtn?.classList.toggle('hidden', !ridingParkRide);
+          if (elRideTip) {
+            if (ridingParkRide?.id === 'bumper') {
+              elRideTip.textContent = 'WASD / 방향키 / 조이스틱으로 운전 · 벽·차량 충돌 튕김! · [Space] 하차';
+            } else if (ridingParkRide?.id === 'teacups') {
+              elRideTip.textContent = '[F] / [W] 또는 연타 버튼으로 초고속 터보 회전! · [Space] 하차';
+            } else {
+              elRideTip.textContent = '놀이기구 우클릭 또는 버튼으로 탑승 · [Space]로 하차';
+            }
+          }
         }
       }
     }

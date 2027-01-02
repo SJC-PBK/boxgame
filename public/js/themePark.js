@@ -303,13 +303,81 @@ export class ThemeParkManager {
       }
       this._tagRide(g, 'bumper');
       this.root.add(g);
+      let driverActive = false;
+      let px = cx, pz = cz, vx = 0, vz = 0, carYaw = 0, bumpCooldown = 0;
+      const minX = cx - 7.8, maxX = cx + 7.8, minZ = cz - 6.8, maxZ = cz + 6.8;
       this.rides.push({
         id: 'bumper',
         name: '🚗 범퍼카 아레나',
         anchor: new THREE.Vector3(cx, y0, cz),
         boardDist: 10,
+        setDriverActive: (active) => {
+          driverActive = !!active;
+          if (driverActive) {
+            px = cars[0].position.x;
+            pz = cars[0].position.z;
+            carYaw = cars[0].rotation.y;
+            vx = 0;
+            vz = 0;
+            bumpCooldown = 0;
+          }
+        },
+        drive: (dt, throttle, steer) => {
+          if (!driverActive) return { bumped: false };
+          bumpCooldown = Math.max(0, bumpCooldown - dt);
+          carYaw += steer * 2.55 * dt;
+          const fx = Math.sin(carYaw);
+          const fz = Math.cos(carYaw);
+          const accel = throttle >= 0 ? throttle * 16.5 : throttle * 11.5;
+          vx += fx * accel * dt;
+          vz += fz * accel * dt;
+          const drag = Math.pow(0.14, dt);
+          vx *= drag;
+          vz *= drag;
+          const spd = Math.hypot(vx, vz);
+          if (spd > 9.5) {
+            vx = (vx / spd) * 9.5;
+            vz = (vz / spd) * 9.5;
+          }
+          px += vx * dt;
+          pz += vz * dt;
+
+          let bumped = false;
+          if (px < minX) { px = minX; vx = Math.max(Math.abs(vx) * 0.85, 3.2); bumped = true; }
+          else if (px > maxX) { px = maxX; vx = -Math.max(Math.abs(vx) * 0.85, 3.2); bumped = true; }
+          if (pz < minZ) { pz = minZ; vz = Math.max(Math.abs(vz) * 0.85, 3.2); bumped = true; }
+          else if (pz > maxZ) { pz = maxZ; vz = -Math.max(Math.abs(vz) * 0.85, 3.2); bumped = true; }
+
+          for (let i = 1; i < cars.length; i++) {
+            const ox = cars[i].position.x;
+            const oz = cars[i].position.z;
+            const dx = px - ox;
+            const dz = pz - oz;
+            const dist = Math.hypot(dx, dz);
+            if (dist < 1.95) {
+              const nx = dist > 0.001 ? dx / dist : Math.sin(carYaw + Math.PI);
+              const nz = dist > 0.001 ? dz / dist : Math.cos(carYaw + Math.PI);
+              px = Math.max(minX, Math.min(maxX, ox + nx * 1.98));
+              pz = Math.max(minZ, Math.min(maxZ, oz + nz * 1.98));
+              const bounceSpd = Math.max(Math.hypot(vx, vz) * 0.9, 5.2);
+              vx = nx * bounceSpd;
+              vz = nz * bounceSpd;
+              bumped = true;
+            }
+          }
+
+          cars[0].position.set(px, y0, pz);
+          cars[0].rotation.y = carYaw;
+
+          if (bumped && bumpCooldown <= 0) {
+            bumpCooldown = 0.22;
+            return { bumped: true };
+          }
+          return { bumped: false };
+        },
         update: (t) => {
-          for (let i = 0; i < cars.length; i++) {
+          const startIdx = driverActive ? 1 : 0;
+          for (let i = startIdx; i < cars.length; i++) {
             const p = t * (0.95 + i * 0.15) + i * 1.7;
             const nx = cx + Math.sin(p) * 6.2;
             const nz = cz + Math.cos(p * 1.35) * 5.2;
@@ -404,14 +472,27 @@ export class ThemeParkManager {
       this._tagRide(g, 'teacups');
       this.root.add(g);
       const wp = new THREE.Vector3();
+      let baseAngle = 0, cupAngle = 0, boost = 0;
       this.rides.push({
         id: 'teacups',
         name: '☕ 회전 찻잔',
         anchor: new THREE.Vector3(cx, y0, cz),
         boardDist: 7,
-        update: (t) => {
-          base.rotation.y = t * 0.9;
-          for (const cup of cups) cup.rotation.y = -t * 2.4;
+        boostSpin: () => {
+          boost = Math.min(1, boost + 0.28);
+          return boost;
+        },
+        getBoostLevel: () => boost,
+        setDriverActive: (active) => {
+          if (!active) boost = Math.min(boost, 0.3);
+        },
+        update: (t, dt = 0.016) => {
+          boost = Math.max(0, boost - dt * 0.36);
+          const mult = 1 + boost * 3.5;
+          baseAngle += dt * 0.9 * mult;
+          cupAngle -= dt * 2.4 * mult;
+          base.rotation.y = baseAngle;
+          for (const cup of cups) cup.rotation.y = cupAngle;
         },
         getSeatPose: () => {
           cups[0].getWorldPosition(wp);
@@ -596,6 +677,6 @@ export class ThemeParkManager {
     this.root.visible = dist <= 140;
     if (!this.root.visible) return;
     this._t = performance.now() * 0.001;
-    for (const r of this.rides) r.update(this._t);
+    for (const r of this.rides) r.update(this._t, dt);
   }
 }
