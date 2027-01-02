@@ -10,7 +10,7 @@ import { SoundEngine } from './sound.js?v=20261205a';
 import { AnimalRenderer } from './animals.js?v=20270101b';
 import { MonsterRenderer } from './monsters.js?v=20270102c';
 import { EventRenderer } from './events.js?v=20270101c';
-import { ThemeParkManager } from './themePark.js?v=20270103a';
+import { ThemeParkManager } from './themePark.js?v=20270103c';
 import { MiniGameArcade } from './minigames.js?v=20270103b';
 import { WorldExtras } from './worldExtras.js?v=20261228b';
 import { TouchControls } from './touchControls.js?v=20261128b';
@@ -111,6 +111,8 @@ const elRideDismountBtn = document.getElementById('btn-ride-dismount');
 let ridingParkRide = null;
 let nearbyParkRide = null;
 let _lastRideHudSig = '';
+let _lastRideYaw = null;
+let _lastRidePitch = null;
 
 function boardParkRide(ride) {
   if (!ride || !joined || currentWorldMode !== 'sandbox') return;
@@ -118,6 +120,13 @@ function boardParkRide(ride) {
   ridingParkRide = ride;
   flyMode = false;
   playerVel.set(0, 0, 0);
+  const pose = ride.getSeatPose();
+  if (pose) {
+    if (typeof pose.yaw === 'number') { yaw = pose.yaw; _lastRideYaw = pose.yaw; }
+    else _lastRideYaw = null;
+    if (pose.followPitch && typeof pose.pitch === 'number') { pitch = pose.pitch; _lastRidePitch = pose.pitch; }
+    else { pitch = 0; _lastRidePitch = null; }
+  }
   sound.playWarp();
   ui.toast(`${ride.name}에 탑승했습니다! 즐거운 시간 되세요! (Space: 하차)`, 'success');
 }
@@ -126,6 +135,8 @@ function dismountParkRide(showToast = true) {
   if (!ridingParkRide) return;
   const r = ridingParkRide;
   ridingParkRide = null;
+  _lastRideYaw = null;
+  _lastRidePitch = null;
   playerPos.set(r.anchor.x, r.anchor.y + 0.5, r.anchor.z + 4.5);
   playerVel.set(0, 0, 0);
   if (showToast) ui.toast(`🚶 ${r.name}에서 하차했습니다!`, 'info');
@@ -2729,6 +2740,21 @@ function updatePhysics(dt) {
       if (keys.has('ArrowDown')) pitch = Math.max(-Math.PI / 2 + 0.01, pitch - turnSpeed * 0.75 * dt);
       const pose = ridingParkRide.getSeatPose();
       playerPos.set(pose.x, pose.y, pose.z);
+      if (pose.followYaw && typeof pose.yaw === 'number') {
+        if (_lastRideYaw !== null) {
+          let dy = pose.yaw - _lastRideYaw;
+          while (dy > Math.PI) dy -= Math.PI * 2;
+          while (dy < -Math.PI) dy += Math.PI * 2;
+          yaw += dy;
+        }
+        _lastRideYaw = pose.yaw;
+      }
+      if (pose.followPitch && typeof pose.pitch === 'number') {
+        if (_lastRidePitch !== null) {
+          pitch = Math.max(-Math.PI / 2 + 0.05, Math.min(Math.PI / 2 - 0.05, pitch + (pose.pitch - _lastRidePitch)));
+        }
+        _lastRidePitch = pose.pitch;
+      }
       playerVel.set(0, 0, 0);
       onGround = true;
       return false;

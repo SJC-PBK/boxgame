@@ -104,12 +104,15 @@ export class ThemeParkManager {
         },
         getSeatPose: () => {
           const c = cars[0];
-          const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(c.quaternion);
+          const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(c.quaternion).normalize();
           return {
             x: c.position.x,
             y: c.position.y + 0.85,
             z: c.position.z,
-            yaw: Math.atan2(-fwd.x, -fwd.z)
+            yaw: Math.atan2(-fwd.x, -fwd.z),
+            pitch: Math.asin(Math.max(-0.6, Math.min(0.6, fwd.y))) * 0.6,
+            followYaw: true,
+            followPitch: true
           };
         }
       });
@@ -161,7 +164,13 @@ export class ThemeParkManager {
         },
         getSeatPose: () => {
           seatAnchor.getWorldPosition(wp);
-          return { x: wp.x, y: wp.y, z: wp.z, yaw: 0 };
+          return {
+            x: wp.x, y: wp.y, z: wp.z,
+            yaw: 0,
+            pitch: pivot.rotation.x * 0.42,
+            followYaw: false,
+            followPitch: true
+          };
         }
       });
     }
@@ -270,7 +279,7 @@ export class ThemeParkManager {
         },
         getSeatPose: () => {
           horses[0].getWorldPosition(wp);
-          return { x: wp.x, y: wp.y + 0.55, z: wp.z, yaw: -spin.rotation.y };
+          return { x: wp.x, y: wp.y + 0.55, z: wp.z, yaw: spin.rotation.y, followYaw: true };
         }
       });
     }
@@ -312,7 +321,7 @@ export class ThemeParkManager {
         },
         getSeatPose: () => {
           const c = cars[0];
-          return { x: c.position.x, y: c.position.y + 0.72, z: c.position.z, yaw: c.rotation.y + Math.PI };
+          return { x: c.position.x, y: c.position.y + 0.72, z: c.position.z, yaw: c.rotation.y + Math.PI, followYaw: true };
         }
       });
     }
@@ -364,7 +373,8 @@ export class ThemeParkManager {
             x: cx + Math.cos(a) * 2.2,
             y: ring.position.y + 0.6,
             z: cz + Math.sin(a) * 2.2,
-            yaw: -a + Math.PI / 2
+            yaw: -a - Math.PI / 2,
+            followYaw: true
           };
         }
       });
@@ -405,7 +415,7 @@ export class ThemeParkManager {
         },
         getSeatPose: () => {
           cups[0].getWorldPosition(wp);
-          return { x: wp.x, y: wp.y + 0.45, z: wp.z, yaw: cups[0].rotation.y + base.rotation.y };
+          return { x: wp.x, y: wp.y + 0.45, z: wp.z, yaw: cups[0].rotation.y + base.rotation.y, followYaw: true };
         }
       });
     }
@@ -490,12 +500,15 @@ export class ThemeParkManager {
           boat.lookAt(flumePts[(i1 + 1) % FN]);
         },
         getSeatPose: () => {
-          const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(boat.quaternion);
+          const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(boat.quaternion).normalize();
           return {
             x: boat.position.x,
             y: boat.position.y + 0.72,
             z: boat.position.z,
-            yaw: Math.atan2(-fwd.x, -fwd.z)
+            yaw: Math.atan2(-fwd.x, -fwd.z),
+            pitch: Math.asin(Math.max(-0.55, Math.min(0.55, fwd.y))) * 0.55,
+            followYaw: true,
+            followPitch: true
           };
         }
       });
@@ -542,7 +555,7 @@ export class ThemeParkManager {
         },
         getSeatPose: () => {
           swings[0].getWorldPosition(wp);
-          return { x: wp.x, y: wp.y, z: wp.z, yaw: -top.rotation.y };
+          return { x: wp.x, y: wp.y, z: wp.z, yaw: top.rotation.y, followYaw: true };
         }
       });
     }
