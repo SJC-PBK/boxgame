@@ -107,6 +107,7 @@ export class GameUI {
       document.addEventListener('fullscreenchange', updateFsIcon);
       document.addEventListener('webkitfullscreenchange', updateFsIcon);
       fsBtn.addEventListener('click', async () => {
+        fsBtn.blur();
         const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
         try {
           if (!isFs) {
@@ -121,8 +122,14 @@ export class GameUI {
         } catch {
           this.toast('전체화면 전환이 이 브라우저에서 제한되었습니다.', 'warn');
         }
+        fsBtn.blur();
       });
     }
+    // Prevent HUD buttons from keeping focus so Bluetooth keyboard Space/Enter never clicks them!
+    document.addEventListener('click', (e) => {
+      const btn = e.target?.closest?.('.hud-btn, .tab-btn, .elev-btn, .btn-sm');
+      if (btn && typeof btn.blur === 'function') setTimeout(() => btn.blur(), 0);
+    }, true);
 
     document.getElementById('chat-hint')?.addEventListener('click', () => this.openChat());
     document.getElementById('btn-job-clear')?.addEventListener('click', () => this.cb.send({ type: 'job_clear_bag' }));

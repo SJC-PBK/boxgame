@@ -12,7 +12,7 @@ import { MonsterRenderer } from './monsters.js?v=20270101a';
 import { EventRenderer } from './events.js?v=20270101c';
 import { WorldExtras } from './worldExtras.js?v=20261228b';
 import { TouchControls } from './touchControls.js?v=20261128b';
-import { GameUI } from './ui.js?v=20270102a';
+import { GameUI } from './ui.js?v=20270102b';
 import { getBiomeAt, getBiomeLabel } from '../shared/terrainGen.js';
 
 // Global contextmenu suppression (fixes right-click browser menu when opening chests/furnaces!)
@@ -206,6 +206,10 @@ let brushEditDraft = null;
 let mouseSensitivity = 1.0;
 let invertY = false;
 let remoteLook = false;
+const _isAndroidBrowser = /Android/i.test(navigator.userAgent || '');
+function isMouseDragLookMode() {
+  return remoteLook || _isAndroidBrowser || touchControls.enabled;
+}
 let isRightDragging = false;
 let dragMovedDist = 0;
 let lastDragX = 0;
@@ -2151,12 +2155,12 @@ canvas.addEventListener('click', () => {
 document.addEventListener('pointerlockchange', () => {
   pointerLocked = document.pointerLockElement === canvas;
   document.getElementById('play-hint').classList.toggle('hidden', pointerLocked || touchControls.enabled);
-  if (!pointerLocked && !remoteLook) { isLeftDown = false; isRightDown = false; resetMining(); }
+  if (!pointerLocked && !isMouseDragLookMode()) { isLeftDown = false; isRightDown = false; resetMining(); }
 });
 
 document.addEventListener('mousemove', (e) => {
   const sens = 0.0022 * mouseSensitivity;
-  if (remoteLook && isRightDragging) {
+  if (isMouseDragLookMode() && isRightDragging) {
     const dx = e.clientX - lastDragX;
     const dy = e.clientY - lastDragY;
     lastDragX = e.clientX;
@@ -2177,7 +2181,8 @@ document.addEventListener('mousemove', (e) => {
 
 canvas.addEventListener('mousedown', (e) => {
   if (!joined || ui.openModalId || ui.chatOpen || isBreakActive()) return;
-  if (!pointerLocked && !remoteLook) return;
+  const dragLook = isMouseDragLookMode();
+  if (!pointerLocked && !dragLook) return;
   if (e.button === 0) {
     if (rotateMode && currentHit) {
       fpHand?.triggerSwing();
@@ -2240,7 +2245,7 @@ canvas.addEventListener('mousedown', (e) => {
       setEyedropperMode(false);
       return;
     }
-    if (remoteLook) {
+    if (dragLook && !pointerLocked) {
       isRightDragging = true;
       dragMovedDist = 0;
       lastDragX = e.clientX;
@@ -2250,12 +2255,12 @@ canvas.addEventListener('mousedown', (e) => {
       rightPlaceTimer = 0.24;
       handleRightClickOrInteract(false);
     }
-  } else if (e.button === 1 && !remoteLook) {
+  } else if (e.button === 1 && !(dragLook && !pointerLocked)) {
     e.preventDefault();
     if (currentHit) {
       send({ type: 'block_pick', x: currentHit.x, y: currentHit.y, z: currentHit.z, slotIndex: ui.getActiveBagIndex() });
     }
-  } else if (e.button === 1 && remoteLook) {
+  } else if (e.button === 1 && (dragLook && !pointerLocked)) {
     e.preventDefault();
     isRightDragging = true;
     dragMovedDist = 999; // Middle-drag only rotates camera
@@ -2307,6 +2312,11 @@ window.addEventListener('keydown', (e) => {
   }
   const tag = document.activeElement?.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+  // Prevent Space / Arrow keys from clicking focused HUD buttons (like Fullscreen!) or scrolling on Android keyboards
+  if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'ArrowDown' || e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+    e.preventDefault();
+    if (tag === 'BUTTON' && typeof document.activeElement.blur === 'function') document.activeElement.blur();
+  }
 
   if (e.code === 'KeyT' || e.code === 'Enter') { e.preventDefault(); ui.openChat(); return; }
   if (e.code === 'Slash') {
@@ -2863,7 +2873,7 @@ function updatePhysics(dt) {
 }
 
 function updateMining(dt) {
-  const activelyMining = (isLeftDown && (pointerLocked || remoteLook)) || (isKeyLeftDown && !ui.openModalId && !ui.chatOpen) || (isTouchMining && touchControls.enabled);
+  const activelyMining = (isLeftDown && (pointerLocked || isMouseDragLookMode())) || (isKeyLeftDown && !ui.openModalId && !ui.chatOpen) || (isTouchMining && touchControls.enabled);
   if (!activelyMining || !currentHit) {
     if (miningTargetKey) resetMining();
     return;
