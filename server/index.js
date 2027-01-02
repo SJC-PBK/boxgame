@@ -29,6 +29,7 @@ import {
 import {
   stampSubwayLine9, stampLine2ToLine9Transfer, SubwayLine9Controller
 } from './subwayLine9.js';
+import { stampThemePark, THEME_PARK_BOUNDS } from './themePark.js';
 import { EventManager } from './events.js';
 import {
   stampEmergencyBuildings, EMERGENCY_HELI_CONFIGS
@@ -142,11 +143,13 @@ const DEFAULT_WARP_BEACONS = [
   { x: -150, y: 37, z: 138,  yaw: Math.PI,     name: '🏟️ 서울월드컵경기장' },
   { x: -140, y: 37, z: -68,  yaw: 0,           name: '🏯 경복궁 광화문' },
   { x: 0,    y: 37, z: -94,  yaw: 0,           name: '🗼 N서울타워' },
-  { x: 7,    y: 37, z: 22,   yaw: Math.PI / 2, name: '🚇 9호선 중앙광장역' }
+  { x: 7,    y: 37, z: 22,   yaw: Math.PI / 2, name: '🚇 9호선 중앙광장역' },
+  { x: -124, y: 37, z: 10,   yaw: Math.PI / 2, name: '🎡 드림랜드 놀이동산' }
 ];
 
-const SANDBOX_BUILD_VERSION = 'v20-landmark-protect-beacons';
+const SANDBOX_BUILD_VERSION = 'v21-dreamland-theme-park';
 const DEFAULT_PROTECTED_LANDMARKS = [
+  { id: 'sys-themepark',name: '🎡 드림랜드 놀이동산 보호',   ...THEME_PARK_BOUNDS, beacon: [-126, 37, 13] },
   { id: 'sys-lotte',    name: '🗼 롯데월드타워 보호',       minX: -14,  maxX: 14,   minY: 32, maxY: 95, minZ: 138,  maxZ: 170, beacon: [2, 37, 138] },
   { id: 'sys-stadium',  name: '🏟️ 서울월드컵경기장 보호',   minX: -172, maxX: -128, minY: 32, maxY: 56, minZ: 138,  maxZ: 173, beacon: [-148, 37, 138] },
   { id: 'sys-gwang',    name: '🏯 경복궁 광화문 보호',      minX: -156, maxX: -124, minY: 32, maxY: 58, minZ: -92,  maxZ: -66, beacon: [-138, 37, -68] },
@@ -176,7 +179,7 @@ if (store.config.sandboxBuildVersion !== SANDBOX_BUILD_VERSION) {
     console.log(`[SandboxBuilds] Stamped 5F Semi-Basement Villa: ${resV.placed} blocks.`);
     stampSampleTrainLoop(store, trains);
   }
-  const isAtLeast = (ver) => ['v18-warp-beacons-safe', 'v19-line2-line9-transfer'].includes(prevVer) || ver.includes(prevVer);
+  const isAtLeast = (ver) => ['v18-warp-beacons-safe', 'v19-line2-line9-transfer', 'v20-landmark-protect-beacons'].includes(prevVer) || ver.includes(prevVer);
   if (!isAtLeast(['v6-celesville-mirror-elev', 'v7-seoul-subway-2stations', 'v8-police-fire-helipads', 'v9-subway-fix-warp-beacons', 'v10-emergency-stairs-jail', 'v11-fire-stairs-open', 'v12-celesville-elev-58-37-48', 'v13-fix-cityville-beacon', 'v14-celesville-exterior-align', 'v15-center-reset-jobvillage', 'v16-ocean-flora', 'v17-seoul-landmarks-l9'])) {
     const resApt = stampCelesvilleIntoSandbox(store, SANDBOX_CELESVILLE_ORIGIN);
     console.log(`[SandboxBuilds] Stamped 10F Woojin Celesville Apt at (${SANDBOX_CELESVILLE_ORIGIN.x}, ${SANDBOX_CELESVILLE_ORIGIN.y}, ${SANDBOX_CELESVILLE_ORIGIN.z}): ${resApt.placed} blocks.`);
@@ -213,10 +216,13 @@ if (store.config.sandboxBuildVersion !== SANDBOX_BUILD_VERSION) {
     const resL9 = stampSubwayLine9(store);
     console.log(`[SubwayLine9] Stamped 6-station Seoul Line 9 circular subway: ${resL9} blocks.`);
   }
-  if (prevVer !== 'v19-line2-line9-transfer') {
+  if (prevVer !== 'v19-line2-line9-transfer' && prevVer !== 'v20-landmark-protect-beacons') {
     const resTr = stampLine2ToLine9Transfer(store);
     console.log(`[SubwayTransfer] Built Line 2 <-> Line 9 underground transfer tunnel: ${resTr} blocks.`);
   }
+  // v21: Stamp Boxworld Dreamland Theme Park (10 rideable attractions) at (-170, 36, 10)!
+  const resPark = stampThemePark(store);
+  console.log(`[ThemePark] Stamped Boxworld Dreamland Theme Park: ${resPark.placed} blocks.`);
   // v20: Install permanent protection regions + protect_beacons on all major landmarks & subway stations!
   let protAdded = 0;
   for (const pl of DEFAULT_PROTECTED_LANDMARKS) {

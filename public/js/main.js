@@ -10,6 +10,7 @@ import { SoundEngine } from './sound.js?v=20261205a';
 import { AnimalRenderer } from './animals.js?v=20270101b';
 import { MonsterRenderer } from './monsters.js?v=20270102c';
 import { EventRenderer } from './events.js?v=20270101c';
+import { ThemeParkManager } from './themePark.js?v=20270103a';
 import { WorldExtras } from './worldExtras.js?v=20261228b';
 import { TouchControls } from './touchControls.js?v=20261128b';
 import { GameUI } from './ui.js?v=20270102c';
@@ -94,7 +95,48 @@ const sound = new SoundEngine();
 const animalRenderer = new AnimalRenderer(scene);
 const monsterRenderer = new MonsterRenderer(scene);
 const eventRenderer = new EventRenderer(scene);
+const themePark = new ThemeParkManager(scene);
 const worldExtras = new WorldExtras(scene);
+
+// Dreamland Theme Park Ride Boarding State & HUD
+const elRideHud = document.getElementById('ride-hud');
+const elRideTitle = document.getElementById('ride-hud-title');
+const elRideStatus = document.getElementById('ride-hud-status');
+const elRideBoardBtn = document.getElementById('btn-ride-board');
+const elRideDismountBtn = document.getElementById('btn-ride-dismount');
+let ridingParkRide = null;
+let nearbyParkRide = null;
+let _lastRideHudSig = '';
+
+function boardParkRide(ride) {
+  if (!ride || !joined || currentWorldMode !== 'sandbox') return;
+  if (ridingTrain) dismountTrain(false);
+  ridingParkRide = ride;
+  flyMode = false;
+  playerVel.set(0, 0, 0);
+  sound.playWarp();
+  ui.toast(`${ride.name}에 탑승했습니다! 즐거운 시간 되세요! (Space: 하차)`, 'success');
+}
+
+function dismountParkRide(showToast = true) {
+  if (!ridingParkRide) return;
+  const r = ridingParkRide;
+  ridingParkRide = null;
+  playerPos.set(r.anchor.x, r.anchor.y + 0.5, r.anchor.z + 4.5);
+  playerVel.set(0, 0, 0);
+  if (showToast) ui.toast(`🚶 ${r.name}에서 하차했습니다!`, 'info');
+}
+
+elRideHud?.addEventListener('pointerdown', (e) => e.stopPropagation());
+elRideHud?.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+elRideBoardBtn?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (nearbyParkRide) boardParkRide(nearbyParkRide);
+});
+elRideDismountBtn?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  dismountParkRide(true);
+});
 
 // Kids Event HUD state (Star Candy, Stamps, 10m Building Challenge, Dolphin Swim Buff)
 const elHudEventPill = document.getElementById('hud-event-pill');
@@ -1035,6 +1077,9 @@ function resetToLogin() {
   animalRenderer.clear();
   monsterRenderer.clear();
   eventRenderer.clear();
+  ridingParkRide = null;
+  nearbyParkRide = null;
+  elRideHud?.classList.add('hidden');
   updateChallengeStateUI(null);
   worldExtras.syncRemoteLinks([]);
   if (selfRig) { scene.remove(selfRig.group); selfRig = null; }
@@ -1837,6 +1882,16 @@ function handleRightClickOrInteract(interactOnly = false) {
   if (!joined) return;
   const { eyePos, lookDir } = getEyeAndLook();
 
+  // 0.85 Check Dreamland Theme Park 10 Rideable Attractions on right-click!
+  if (currentWorldMode === 'sandbox') {
+    const rideHit = themePark.raycast(eyePos, lookDir, 9.0);
+    if (rideHit) {
+      if (ridingParkRide?.id === rideHit.id) dismountParkRide(true);
+      else boardParkRide(rideHit);
+      return;
+    }
+  }
+
   // 0.9 Check Event Objects (Golden Treasure Chests, 6 Landmark Stamps, Underwater Pearl Clams!)
   const evHit = eventRenderer.raycast(eyePos, lookDir, 5.8);
   if (evHit) {
@@ -2583,6 +2638,12 @@ window.addEventListener('keydown', (e) => {
     if (e.code.startsWith('Digit') && n >= 1 && n <= 9) ui.setActiveSlot(n - 1);
   }
 
+  if ((e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') && ridingParkRide) {
+    e.preventDefault();
+    dismountParkRide(true);
+    return;
+  }
+
   if ((e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') && ridingTrain) {
     e.preventDefault();
     dismountTrain(true);
@@ -2643,6 +2704,23 @@ function collides(x, y, z) {
 
 function updatePhysics(dt) {
   if (!joined || ui.openModalId || ui.chatOpen || isBreakActive()) return false;
+  if (ridingParkRide) {
+    if (currentWorldMode !== 'sandbox') {
+      ridingParkRide = null;
+    } else {
+      if (touchJumpHeld) { dismountParkRide(true); return false; }
+      const turnSpeed = 2.1 * mouseSensitivity;
+      if (keys.has('ArrowLeft')) yaw += turnSpeed * dt;
+      if (keys.has('ArrowRight')) yaw -= turnSpeed * dt;
+      if (keys.has('ArrowUp')) pitch = Math.min(Math.PI / 2 - 0.01, pitch + turnSpeed * 0.75 * dt);
+      if (keys.has('ArrowDown')) pitch = Math.max(-Math.PI / 2 + 0.01, pitch - turnSpeed * 0.75 * dt);
+      const pose = ridingParkRide.getSeatPose();
+      playerPos.set(pose.x, pose.y, pose.z);
+      playerVel.set(0, 0, 0);
+      onGround = true;
+      return false;
+    }
+  }
   if (ridingTrain) {
     if (currentWorldMode !== 'sandbox') {
       ridingTrain = null;
@@ -2975,6 +3053,21 @@ function animate(now) {
     animalRenderer.update(dt);
     monsterRenderer.update(dt, camera.position);
     eventRenderer.update(dt);
+    themePark.update(dt, playerPos, currentWorldMode === 'sandbox');
+    if (elRideHud) {
+      nearbyParkRide = currentWorldMode === 'sandbox' ? (ridingParkRide || themePark.getNearestRide(playerPos, 8.5)) : null;
+      const rSig = nearbyParkRide ? `${nearbyParkRide.id}:${ridingParkRide ? 1 : 0}` : 'hidden';
+      if (rSig !== _lastRideHudSig) {
+        _lastRideHudSig = rSig;
+        elRideHud.classList.toggle('hidden', !nearbyParkRide);
+        if (nearbyParkRide) {
+          if (elRideTitle) elRideTitle.textContent = nearbyParkRide.name;
+          if (elRideStatus) elRideStatus.textContent = ridingParkRide ? '탑승 중' : '운행 중';
+          elRideBoardBtn?.classList.toggle('hidden', !!ridingParkRide);
+          elRideDismountBtn?.classList.toggle('hidden', !ridingParkRide);
+        }
+      }
+    }
     for (let i = _shotTracers.length - 1; i >= 0; i--) {
       const tr = _shotTracers[i];
       tr.life -= dt;
