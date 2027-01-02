@@ -11,6 +11,7 @@ import { AnimalRenderer } from './animals.js?v=20270101b';
 import { MonsterRenderer } from './monsters.js?v=20270102c';
 import { EventRenderer } from './events.js?v=20270101c';
 import { ThemeParkManager } from './themePark.js?v=20270103a';
+import { MiniGameArcade } from './minigames.js?v=20270103b';
 import { WorldExtras } from './worldExtras.js?v=20261228b';
 import { TouchControls } from './touchControls.js?v=20261128b';
 import { GameUI } from './ui.js?v=20270102c';
@@ -96,6 +97,9 @@ const animalRenderer = new AnimalRenderer(scene);
 const monsterRenderer = new MonsterRenderer(scene);
 const eventRenderer = new EventRenderer(scene);
 const themePark = new ThemeParkManager(scene);
+const miniGameArcade = new MiniGameArcade((gameId, score, coins, durationSec) => {
+  send({ type: 'minigame_finish', gameId, score, coins, durationSec });
+});
 const worldExtras = new WorldExtras(scene);
 
 // Dreamland Theme Park Ride Boarding State & HUD
@@ -1079,6 +1083,7 @@ function resetToLogin() {
   eventRenderer.clear();
   ridingParkRide = null;
   nearbyParkRide = null;
+  miniGameArcade.close();
   elRideHud?.classList.add('hidden');
   updateChallengeStateUI(null);
   worldExtras.syncRemoteLinks([]);
@@ -1702,6 +1707,14 @@ function handleServerMessage(msg) {
     case 'event_fireworks':
       eventRenderer.spawnFireworks(msg.x ?? playerPos.x, msg.y ?? playerPos.y, msg.z ?? playerPos.z);
       sound.playWarp();
+      break;
+
+    case 'minigame_open':
+      miniGameArcade.open(msg.gameId, msg.leaderboard || []);
+      break;
+
+    case 'minigame_leaderboard':
+      miniGameArcade.renderLeaderboard(msg.leaderboard || []);
       break;
 
     case 'trains_update':
@@ -2396,7 +2409,7 @@ window.addEventListener('blur', () => {
 });
 
 window.addEventListener('keydown', (e) => {
-  if (!joined || isBreakActive()) return;
+  if (!joined || isBreakActive() || miniGameArcade.isOpen()) return;
   if (e.key === 'Escape') {
     if (ui.chatOpen) { ui.closeChat(); return; }
     if (ui.openModalId) { ui.closeModal(); return; }
@@ -2703,7 +2716,7 @@ function collides(x, y, z) {
 }
 
 function updatePhysics(dt) {
-  if (!joined || ui.openModalId || ui.chatOpen || isBreakActive()) return false;
+  if (!joined || ui.openModalId || ui.chatOpen || isBreakActive() || miniGameArcade.isOpen()) return false;
   if (ridingParkRide) {
     if (currentWorldMode !== 'sandbox') {
       ridingParkRide = null;

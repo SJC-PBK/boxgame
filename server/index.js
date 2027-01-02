@@ -30,6 +30,7 @@ import {
   stampSubwayLine9, stampLine2ToLine9Transfer, SubwayLine9Controller
 } from './subwayLine9.js';
 import { stampThemePark, THEME_PARK_BOUNDS } from './themePark.js';
+import { stampGameCenter, GAME_CENTER_BOUNDS, findGameLeverAt, MiniGameLeaderboard } from './gameCenter.js';
 import { EventManager } from './events.js';
 import {
   stampEmergencyBuildings, EMERGENCY_HELI_CONFIGS
@@ -69,6 +70,7 @@ const store = new WorldStore(DATA_DIR);
 const animals = new AnimalManager(store);
 const nightMonsters = new NightMonsterManager(store);
 const eventsMgr = new EventManager(store);
+const miniGameBoards = new MiniGameLeaderboard(DATA_DIR);
 const trains = new TrainManager(store, DATA_DIR);
 const jobWorld = createJobVillageWorld();
 let centerWorld = createCenterWorld();
@@ -144,11 +146,13 @@ const DEFAULT_WARP_BEACONS = [
   { x: -140, y: 37, z: -68,  yaw: 0,           name: '🏯 경복궁 광화문' },
   { x: 0,    y: 37, z: -94,  yaw: 0,           name: '🗼 N서울타워' },
   { x: 7,    y: 37, z: 22,   yaw: Math.PI / 2, name: '🚇 9호선 중앙광장역' },
-  { x: -124, y: 37, z: 10,   yaw: Math.PI / 2, name: '🎡 드림랜드 놀이동산' }
+  { x: -124, y: 37, z: 10,   yaw: Math.PI / 2, name: '🎡 드림랜드 놀이동산' },
+  { x: 60,   y: 37, z: 150,  yaw: Math.PI,     name: '🕹️ 게임센터' }
 ];
 
-const SANDBOX_BUILD_VERSION = 'v21-dreamland-theme-park';
+const SANDBOX_BUILD_VERSION = 'v22-arcade-game-center';
 const DEFAULT_PROTECTED_LANDMARKS = [
+  { id: 'sys-gamecenter',name: '🕹️ 게임센터 보호',           ...GAME_CENTER_BOUNDS, beacon: [62, 37, 150] },
   { id: 'sys-themepark',name: '🎡 드림랜드 놀이동산 보호',   ...THEME_PARK_BOUNDS, beacon: [-126, 37, 13] },
   { id: 'sys-lotte',    name: '🗼 롯데월드타워 보호',       minX: -14,  maxX: 14,   minY: 32, maxY: 95, minZ: 138,  maxZ: 170, beacon: [2, 37, 138] },
   { id: 'sys-stadium',  name: '🏟️ 서울월드컵경기장 보호',   minX: -172, maxX: -128, minY: 32, maxY: 56, minZ: 138,  maxZ: 173, beacon: [-148, 37, 138] },
@@ -179,7 +183,7 @@ if (store.config.sandboxBuildVersion !== SANDBOX_BUILD_VERSION) {
     console.log(`[SandboxBuilds] Stamped 5F Semi-Basement Villa: ${resV.placed} blocks.`);
     stampSampleTrainLoop(store, trains);
   }
-  const isAtLeast = (ver) => ['v18-warp-beacons-safe', 'v19-line2-line9-transfer', 'v20-landmark-protect-beacons'].includes(prevVer) || ver.includes(prevVer);
+  const isAtLeast = (ver) => ['v18-warp-beacons-safe', 'v19-line2-line9-transfer', 'v20-landmark-protect-beacons', 'v21-dreamland-theme-park'].includes(prevVer) || ver.includes(prevVer);
   if (!isAtLeast(['v6-celesville-mirror-elev', 'v7-seoul-subway-2stations', 'v8-police-fire-helipads', 'v9-subway-fix-warp-beacons', 'v10-emergency-stairs-jail', 'v11-fire-stairs-open', 'v12-celesville-elev-58-37-48', 'v13-fix-cityville-beacon', 'v14-celesville-exterior-align', 'v15-center-reset-jobvillage', 'v16-ocean-flora', 'v17-seoul-landmarks-l9'])) {
     const resApt = stampCelesvilleIntoSandbox(store, SANDBOX_CELESVILLE_ORIGIN);
     console.log(`[SandboxBuilds] Stamped 10F Woojin Celesville Apt at (${SANDBOX_CELESVILLE_ORIGIN.x}, ${SANDBOX_CELESVILLE_ORIGIN.y}, ${SANDBOX_CELESVILLE_ORIGIN.z}): ${resApt.placed} blocks.`);
@@ -216,13 +220,17 @@ if (store.config.sandboxBuildVersion !== SANDBOX_BUILD_VERSION) {
     const resL9 = stampSubwayLine9(store);
     console.log(`[SubwayLine9] Stamped 6-station Seoul Line 9 circular subway: ${resL9} blocks.`);
   }
-  if (prevVer !== 'v19-line2-line9-transfer' && prevVer !== 'v20-landmark-protect-beacons') {
+  if (!['v19-line2-line9-transfer', 'v20-landmark-protect-beacons', 'v21-dreamland-theme-park'].includes(prevVer)) {
     const resTr = stampLine2ToLine9Transfer(store);
     console.log(`[SubwayTransfer] Built Line 2 <-> Line 9 underground transfer tunnel: ${resTr} blocks.`);
   }
-  // v21: Stamp Boxworld Dreamland Theme Park (10 rideable attractions) at (-170, 36, 10)!
-  const resPark = stampThemePark(store);
-  console.log(`[ThemePark] Stamped Boxworld Dreamland Theme Park: ${resPark.placed} blocks.`);
+  if (prevVer !== 'v21-dreamland-theme-park') {
+    const resPark = stampThemePark(store);
+    console.log(`[ThemePark] Stamped Boxworld Dreamland Theme Park: ${resPark.placed} blocks.`);
+  }
+  // v22: Stamp Boxworld Arcade Game Center (4 mini-game booths + levers) at (60, 36, 165)!
+  const resGC = stampGameCenter(store);
+  console.log(`[GameCenter] Stamped Boxworld Arcade Game Center: ${resGC.placed} blocks.`);
   // v20: Install permanent protection regions + protect_beacons on all major landmarks & subway stations!
   let protAdded = 0;
   for (const pl of DEFAULT_PROTECTED_LANDMARKS) {
@@ -2959,6 +2967,13 @@ wss.on('connection', (ws) => {
 
       case 'toggle_lever': {
         const { x, y, z } = msg;
+        if (player.world === 'sandbox') {
+          const gLever = findGameLeverAt(Math.floor(x), Math.floor(y), Math.floor(z));
+          if (gLever) {
+            send(ws, { type: 'minigame_open', gameId: gLever.id, leaderboard: miniGameBoards.getBoard(gLever.id) });
+            break;
+          }
+        }
         if (player.world === 'center') {
           const ev = centerWorld.elevator;
           if (x === ev.buttonX && z === ev.buttonZ) {
@@ -3620,6 +3635,27 @@ wss.on('connection', (ws) => {
             broadcast({ type: 'event_fireworks', x: res.cp.x, y: res.cp.y + 1, z: res.cp.z }, null, 'sandbox');
             send(ws, { type: 'toast', level: 'success', text: `📌 [${res.cp.name}] 스탬프 완료! (${res.stats.stamps.length}/${res.stats.totalStamps} · +2 ⭐)` });
           }
+        }
+        break;
+      }
+
+      case 'minigame_finish': {
+        if (player.world !== 'sandbox') return;
+        const gameId = String(msg.gameId || '');
+        const score = Math.max(0, Math.floor(Number(msg.score) || 0));
+        const coins = Math.max(0, Math.floor(Number(msg.coins) || 0));
+        const durationSec = Math.max(0, Math.floor(Number(msg.durationSec) || 0));
+        const board = miniGameBoards.record(gameId, player.nickname, score, coins, durationSec);
+        const starsGain = gameId === 'runner' ? 3 : 2;
+        const stats = eventsMgr.addStars(player.nickname, starsGain);
+        send(ws, { type: 'event_stats', stats });
+        send(ws, { type: 'minigame_leaderboard', gameId, leaderboard: board });
+        broadcast({ type: 'event_fireworks', x: player.x, y: player.y + 1, z: player.z }, null, 'sandbox');
+        if (score > 0) {
+          broadcast({
+            type: 'chat', system: true,
+            text: `🕹️ ${player.nickname}님이 게임센터 미니게임에서 ${score}점${gameId === 'runner' ? ` (🪙${coins} · ${durationSec}초)` : ''}을 기록했습니다! (+${starsGain} ⭐)`
+          }, null, 'sandbox');
         }
         break;
       }
